@@ -15,7 +15,7 @@ class AppShell extends StatelessWidget {
 
   static const _tabs = [
     ('홈', 'home'),
-    ('기록', 'book'),
+    ('기록', 'history'),
     ('친구', 'people'),
     ('통계', 'stats'),
     ('프로필', 'user'),

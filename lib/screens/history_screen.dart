@@ -158,7 +158,7 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                     height: rs(64),
                     decoration: BoxDecoration(color: colors.primarySoft, shape: BoxShape.circle),
                     alignment: Alignment.center,
-                    child: AppIcon(q.isNotEmpty ? 'search-outline' : 'book', size: rs(28), color: colors.primary),
+                    child: AppIcon(q.isNotEmpty ? 'search-outline' : 'history', size: rs(28), color: colors.primary),
                   ),
                   SizedBox(height: rs(14)),
                   Text(q.isNotEmpty ? '검색 결과가 없어요' : '아직 기록이 없어요',
