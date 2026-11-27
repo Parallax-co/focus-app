@@ -1,5 +1,6 @@
-// Detailed study stats, opened by tapping the summary card on the 기록 screen.
-// The card flies up with a Hero animation and the details fade in below it.
+// Detailed study stats. Tapping the navy summary card on the 기록 screen
+// expands the card itself into a near-full-screen navy modal (a container
+// transform); closing shrinks it back into the card.
 import 'package:flutter/material.dart';
 
 import '../services/stats.dart';
@@ -8,24 +9,22 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 
-const historySummaryHeroTag = 'history-summary-card';
+const _openCurve = Curves.easeInOutCubic;
 
-/// The navy summary card. Used on the 기록 list and as the header of the
-/// detail screen, so the Hero flight is seamless.
-class HistorySummaryCard extends StatelessWidget {
+/// The summary numbers (total, sessions, study days, average). Shared by the
+/// card and the top of the expanded modal so the expansion reads as one piece.
+class _SummaryHeader extends StatelessWidget {
   final List<Session> sessions;
-  final bool expanded;
-  final VoidCallback? onTap;
-  const HistorySummaryCard({super.key, required this.sessions, this.expanded = false, this.onTap});
+  final Widget? trailing;
+  const _SummaryHeader({required this.sessions, this.trailing});
 
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final colors = context.colors;
+    final on = context.colors.onPrimary;
     final totalMs = sessions.fold<int>(0, (a, s) => a + s.durationMs);
     final studyDays = sessions.map((s) => startOfDay(s.startTime)).toSet().length;
     final avgMs = sessions.isEmpty ? 0 : (totalMs ~/ sessions.length) ~/ 60000 * 60000;
-    final on = colors.onPrimary;
 
     Widget stat(String label, String value) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -35,119 +34,250 @@ class HistorySummaryCard extends StatelessWidget {
           ]),
         );
 
-    final card = Container(
-      padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(18)),
-      decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius: BorderRadius.circular(rs(22)),
-        boxShadow: primaryShadow(colors.primary, opacity: 0.22, blur: 18, dy: 8),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        height: rs(20),
+        child: Row(children: [
           Text('총 집중 시간',
               style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
           const Spacer(),
-          if (!expanded)
-            Row(children: [
-              Text('자세히', style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
-              AppIcon('chevron-forward', size: rs(16), color: on.withValues(alpha: 0.7)),
-            ]),
+          if (trailing != null) trailing!,
         ]),
-        SizedBox(height: rs(4)),
-        Text(formatMs(totalMs),
-            style: TextStyle(fontSize: rs(30).clamp(0, 36), fontWeight: FontWeight.w800, letterSpacing: -0.5, color: on)),
-        SizedBox(height: rs(16)),
-        Container(height: 1, color: on.withValues(alpha: 0.15)),
-        SizedBox(height: rs(14)),
-        Row(children: [
-          stat('세션', '${sessions.length}회'),
-          stat('공부한 날', '$studyDays일'),
-          stat('평균', sessions.isEmpty ? '—' : formatMs(avgMs)),
-        ]),
-      ]),
-    );
-
-    return Hero(
-      tag: historySummaryHeroTag,
-      // Material keeps text styles intact while the card is in flight.
-      child: Material(
-        type: MaterialType.transparency,
-        child: onTap == null ? card : Tap(activeOpacity: 0.85, onTap: onTap, child: card),
       ),
-    );
+      SizedBox(height: rs(4)),
+      Text(formatMs(totalMs),
+          style: TextStyle(fontSize: rs(30).clamp(0, 36), fontWeight: FontWeight.w800, letterSpacing: -0.5, color: on)),
+      SizedBox(height: rs(16)),
+      Container(height: 1, color: on.withValues(alpha: 0.15)),
+      SizedBox(height: rs(14)),
+      Row(children: [
+        stat('세션', '${sessions.length}회'),
+        stat('공부한 날', '$studyDays일'),
+        stat('평균', sessions.isEmpty ? '—' : formatMs(avgMs)),
+      ]),
+    ]);
   }
 }
 
-/// Opens the detail screen above the tab bar with a Hero transition.
-Future<void> openHistoryStats(BuildContext context, List<Session> sessions) {
-  return Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
-    transitionDuration: const Duration(milliseconds: 420),
-    reverseTransitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (_, __, ___) => HistoryStatsScreen(sessions: sessions),
-    transitionsBuilder: (_, anim, __, child) => FadeTransition(
-      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
-      child: child,
-    ),
-  ));
+/// The navy card on the 기록 list. Tap to expand it into the stats modal.
+class HistorySummaryCard extends StatefulWidget {
+  final List<Session> sessions;
+  const HistorySummaryCard({super.key, required this.sessions});
+
+  @override
+  State<HistorySummaryCard> createState() => _HistorySummaryCardState();
 }
 
-class HistoryStatsScreen extends StatelessWidget {
-  final List<Session> sessions;
-  const HistoryStatsScreen({super.key, required this.sessions});
+class _HistorySummaryCardState extends State<HistorySummaryCard> {
+  final _key = GlobalKey();
+  bool _open = false; // hide the card while its expanded copy is on screen
+
+  Future<void> _expand() async {
+    final box = _key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _open = true);
+    await Navigator.of(context, rootNavigator: true).push(_ExpandRoute(from: rect, sessions: widget.sessions));
+    if (mounted) setState(() => _open = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
     final colors = context.colors;
-    final route = ModalRoute.of(context);
-    final st = _Stats.from(sessions);
+    final on = colors.onPrimary;
+    return Opacity(
+      key: _key,
+      opacity: _open ? 0 : 1,
+      child: Tap(
+        activeOpacity: 0.85,
+        onTap: _expand,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(18)),
+          decoration: BoxDecoration(
+            color: colors.primary,
+            borderRadius: BorderRadius.circular(rs(22)),
+            boxShadow: primaryShadow(colors.primary, opacity: 0.22, blur: 18, dy: 8),
+          ),
+          child: _SummaryHeader(
+            sessions: widget.sessions,
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('자세히', style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
+              AppIcon('chevron-forward', size: rs(16), color: on.withValues(alpha: 0.7)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-    Widget sectionCard(String title, Widget child, {String? trailing}) => Container(
-          margin: EdgeInsets.only(bottom: rs(14)),
-          padding: EdgeInsets.all(rs(18)),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+class _ExpandRoute extends PageRoute<void> {
+  final Rect from;
+  final List<Session> sessions;
+  _ExpandRoute({required this.from, required this.sessions});
+
+  @override
+  bool get opaque => false;
+  @override
+  bool get barrierDismissible => true;
+  @override
+  String? get barrierLabel => '닫기';
+  @override
+  Color? get barrierColor => const Color.fromRGBO(5, 12, 30, 0.45);
+  @override
+  bool get maintainState => true;
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 480);
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 380);
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
+      _ExpandedStats(from: from, sessions: sessions, animation: animation);
+}
+
+class _ExpandedStats extends StatelessWidget {
+  final Rect from;
+  final List<Session> sessions;
+  final Animation<double> animation;
+  const _ExpandedStats({required this.from, required this.sessions, required this.animation});
+
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    final mq = MediaQuery.of(context);
+    final to = Rect.fromLTRB(
+      rs(12),
+      mq.padding.top + rs(10),
+      mq.size.width - rs(12),
+      mq.size.height - mq.padding.bottom - rs(12),
+    );
+    final st = _Stats.from(sessions);
+    final on = colors.onPrimary;
+
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        final t = _openCurve.transform(animation.value);
+        final rect = Rect.lerp(from, to, t)!;
+        final radius = rs(22) + (rs(28) - rs(22)) * t;
+        // Details appear once the card has mostly grown, and leave first on close.
+        final detailT = const Interval(0.45, 1, curve: Curves.easeOut).transform(animation.value);
+        return Stack(children: [
+          Positioned.fromRect(
+            rect: rect,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(radius),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25 * t), blurRadius: 30, offset: const Offset(0, 12))],
+              ),
+              // Lay the content out at the final size and reveal it as the
+              // card grows, so nothing reflows mid-animation.
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: to.width,
+                maxWidth: to.width,
+                minHeight: to.height,
+                maxHeight: to.height,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(28)),
+                    physics: t < 1 ? const NeverScrollableScrollPhysics() : null,
+                    children: [
+                      _SummaryHeader(
+                        sessions: sessions,
+                        trailing: Opacity(
+                          opacity: detailT,
+                          child: Tap(
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Container(
+                              width: rs(30),
+                              height: rs(30),
+                              decoration: BoxDecoration(color: on.withValues(alpha: 0.15), shape: BoxShape.circle),
+                              alignment: Alignment.center,
+                              child: AppIcon('close', size: rs(16), color: on),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: rs(22)),
+                      Opacity(
+                        opacity: detailT,
+                        child: Transform.translate(
+                          offset: Offset(0, 20 * (1 - detailT)),
+                          child: _Details(st: st),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// Everything below the summary, styled light-on-navy.
+class _Details extends StatelessWidget {
+  final _Stats st;
+  const _Details({required this.st});
+
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final on = context.colors.onPrimary;
+
+    Widget section(String title, Widget child, {String? trailing}) => Container(
+          margin: EdgeInsets.only(bottom: rs(12)),
+          padding: EdgeInsets.all(rs(16)),
+          decoration: BoxDecoration(color: on.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(rs(18))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text(title, style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.text)),
+              Text(title, style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: on)),
               const Spacer(),
               if (trailing != null)
-                Text(trailing, style: TextStyle(fontSize: rs(12), color: colors.textFaint, fontWeight: FontWeight.w600)),
+                Text(trailing, style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
             ]),
             SizedBox(height: rs(14)),
             child,
           ]),
         );
 
-    final details = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // This week vs last week, with a bar per day.
-      sectionCard(
-        '이번 주',
-        _WeekChart(days: st.week, todayIndex: st.todayIndex),
-        trailing: st.weekDeltaLabel,
-      ),
-      Row(children: [
-        Expanded(child: _MiniStat(label: '이번 주', value: formatMs(st.weekMs))),
-        SizedBox(width: rs(10)),
-        Expanded(child: _MiniStat(label: '이번 달', value: formatMs(st.monthMs))),
-      ]),
-      SizedBox(height: rs(14)),
+    Widget mini(String label, String value) => Expanded(
+          child: Container(
+            padding: EdgeInsets.all(rs(14)),
+            decoration: BoxDecoration(color: on.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(rs(16))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
+              SizedBox(height: rs(4)),
+              Text(value, style: TextStyle(fontSize: rs(18), fontWeight: FontWeight.w800, color: on)),
+            ]),
+          ),
+        );
 
-      // Last 5 weeks heatmap.
-      sectionCard('최근 5주', _Heatmap(cells: st.heat, max: st.heatMax), trailing: '진할수록 많이 공부'),
-
-      // Time by subject.
-      sectionCard(
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      section('이번 주', _WeekChart(days: st.week, todayIndex: st.todayIndex), trailing: st.weekDeltaLabel),
+      Row(children: [mini('이번 주', formatMs(st.weekMs)), SizedBox(width: rs(10)), mini('이번 달', formatMs(st.monthMs))]),
+      SizedBox(height: rs(12)),
+      section('최근 5주', _Heatmap(cells: st.heat, max: st.heatMax), trailing: '밝을수록 많이 공부'),
+      section(
         '과목별 시간',
         st.subjects.isEmpty
-            ? Text('아직 기록이 없어요', style: TextStyle(fontSize: rs(13), color: colors.textFaint))
+            ? Text('아직 기록이 없어요', style: TextStyle(fontSize: rs(13), color: on.withValues(alpha: 0.6)))
             : Column(children: [
                 for (final sub in st.subjects.take(6))
                   _SubjectBar(name: sub.$1, ms: sub.$2, fraction: st.totalMs == 0 ? 0 : sub.$2 / st.totalMs),
               ]),
       ),
-
-      // Records.
-      sectionCard(
+      section(
         '나의 기록',
         Column(children: [
           _RecordRow(icon: 'flame', label: '현재 연속 공부일', value: '${st.currentStreak}일'),
@@ -161,48 +291,6 @@ class HistoryStatsScreen extends StatelessWidget {
         ]),
       ),
     ]);
-
-    return Scaffold(
-      backgroundColor: colors.bg,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(rs(20), rs(8), rs(20), rs(40)),
-          children: [
-            Row(children: [
-              Text('자세한 통계',
-                  style: TextStyle(fontSize: rs(22), fontWeight: FontWeight.w800, color: colors.text)),
-              const Spacer(),
-              Tap(
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: rs(36),
-                  height: rs(36),
-                  decoration: BoxDecoration(color: colors.surface, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: AppIcon('close', size: rs(18), color: colors.textMuted),
-                ),
-              ),
-            ]),
-            SizedBox(height: rs(16)),
-            HistorySummaryCard(sessions: sessions, expanded: true),
-            SizedBox(height: rs(16)),
-            // Details slide up and fade in after the card lands.
-            if (route?.animation != null)
-              AnimatedBuilder(
-                animation: route!.animation!,
-                builder: (_, child) {
-                  final t = const Interval(0.35, 1, curve: Curves.easeOutCubic).transform(route.animation!.value);
-                  return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child));
-                },
-                child: details,
-              )
-            else
-              details,
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -347,9 +435,9 @@ class _WeekChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final colors = context.colors;
+    final on = context.colors.onPrimary;
     final max = days.fold<int>(0, (a, d) => d.$2 > a ? d.$2 : a);
-    final h = rs(110);
+    final h = rs(100);
     return SizedBox(
       height: h + rs(40),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -360,14 +448,14 @@ class _WeekChart extends StatelessWidget {
                 Text(_compact(days[i].$2),
                     style: TextStyle(
                         fontSize: rs(10),
-                        color: i == todayIndex ? colors.primary : colors.textFaint,
+                        color: on.withValues(alpha: i == todayIndex ? 1 : 0.6),
                         fontWeight: FontWeight.w700)),
               SizedBox(height: rs(4)),
               Container(
                 width: rs(22),
                 height: max == 0 ? rs(4) : (h * days[i].$2 / max).clamp(rs(4), h),
                 decoration: BoxDecoration(
-                  color: i == todayIndex ? colors.primary : colors.primary.withValues(alpha: days[i].$2 == 0 ? 0.1 : 0.35),
+                  color: on.withValues(alpha: i == todayIndex ? 1 : (days[i].$2 == 0 ? 0.12 : 0.4)),
                   borderRadius: BorderRadius.circular(rs(7)),
                 ),
               ),
@@ -375,7 +463,7 @@ class _WeekChart extends StatelessWidget {
               Text(days[i].$1,
                   style: TextStyle(
                     fontSize: rs(12),
-                    color: i == todayIndex ? colors.primary : colors.textFaint,
+                    color: on.withValues(alpha: i == todayIndex ? 1 : 0.6),
                     fontWeight: i == todayIndex ? FontWeight.w800 : FontWeight.w600,
                   )),
             ]),
@@ -403,15 +491,15 @@ class _Heatmap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final colors = context.colors;
+    final on = context.colors.onPrimary;
     const labels = ['월', '화', '수', '목', '금', '토', '일'];
     final today = startOfDay(DateTime.now().millisecondsSinceEpoch);
     final start = addDays(weekMonday(DateTime.now()).millisecondsSinceEpoch, -28);
 
     Color colorFor(int ms) {
-      if (ms == 0 || max == 0) return colors.surfaceAlt;
-      final level = (ms / max * 4).ceil().clamp(1, 4); // 1 (light) .. 4 (navy)
-      return colors.heat[level];
+      if (ms == 0 || max == 0) return on.withValues(alpha: 0.08);
+      final level = (ms / max * 4).ceil().clamp(1, 4); // 1 (faint) .. 4 (bright)
+      return on.withValues(alpha: const [0.25, 0.45, 0.7, 0.95][level - 1]);
     }
 
     return Column(children: [
@@ -419,7 +507,7 @@ class _Heatmap extends StatelessWidget {
         for (final l in labels)
           Expanded(
             child: Center(
-              child: Text(l, style: TextStyle(fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w600)),
+              child: Text(l, style: TextStyle(fontSize: rs(11), color: on.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
             ),
           ),
       ]),
@@ -436,13 +524,12 @@ class _Heatmap extends StatelessWidget {
                     aspectRatio: 1,
                     child: Builder(builder: (_) {
                       final i = w * 7 + d;
-                      final isToday = addDays(start, i) == today;
-                      final future = addDays(start, i) > today;
+                      final day = addDays(start, i);
                       return Container(
                         decoration: BoxDecoration(
-                          color: future ? Colors.transparent : colorFor(cells[i]),
+                          color: day > today ? Colors.transparent : colorFor(cells[i]),
                           borderRadius: BorderRadius.circular(rs(6)),
-                          border: isToday ? Border.all(color: colors.primary, width: 2) : null,
+                          border: day == today ? Border.all(color: on, width: 2) : null,
                         ),
                       );
                     }),
@@ -464,7 +551,7 @@ class _SubjectBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final colors = context.colors;
+    final on = context.colors.onPrimary;
     return Padding(
       padding: EdgeInsets.only(bottom: rs(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -473,14 +560,14 @@ class _SubjectBar extends StatelessWidget {
             child: Text(name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w700, color: colors.text)),
+                style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w700, color: on)),
           ),
-          Text(formatMs(ms), style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: colors.primary)),
+          Text(formatMs(ms), style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: on)),
           SizedBox(width: rs(6)),
           SizedBox(
             width: rs(36),
             child: Text('${(fraction * 100).round()}%',
-                textAlign: TextAlign.right, style: TextStyle(fontSize: rs(12), color: colors.textFaint)),
+                textAlign: TextAlign.right, style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.6))),
           ),
         ]),
         SizedBox(height: rs(6)),
@@ -489,31 +576,10 @@ class _SubjectBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: fraction.clamp(0, 1),
             minHeight: rs(8),
-            backgroundColor: colors.primarySoft,
-            valueColor: AlwaysStoppedAnimation(colors.primary),
+            backgroundColor: on.withValues(alpha: 0.12),
+            valueColor: AlwaysStoppedAnimation(on),
           ),
         ),
-      ]),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  final String label;
-  final String value;
-  const _MiniStat({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final colors = context.colors;
-    return Container(
-      padding: EdgeInsets.all(rs(16)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(fontSize: rs(12), color: colors.textFaint, fontWeight: FontWeight.w600)),
-        SizedBox(height: rs(4)),
-        Text(value, style: TextStyle(fontSize: rs(19), fontWeight: FontWeight.w800, color: colors.text)),
       ]),
     );
   }
@@ -529,21 +595,22 @@ class _RecordRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final colors = context.colors;
+    final on = context.colors.onPrimary;
     return Container(
-      padding: EdgeInsets.symmetric(vertical: rs(12)),
-      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: colors.border))),
+      padding: EdgeInsets.symmetric(vertical: rs(11)),
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: on.withValues(alpha: 0.1)))),
       child: Row(children: [
         Container(
           width: rs(32),
           height: rs(32),
-          decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(10))),
+          decoration: BoxDecoration(color: on.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(rs(10))),
           alignment: Alignment.center,
-          child: AppIcon(icon, size: rs(17), color: colors.primary),
+          child: AppIcon(icon, size: rs(17), color: on),
         ),
         SizedBox(width: rs(12)),
-        Expanded(child: Text(label, style: TextStyle(fontSize: rs(14), color: colors.textMuted, fontWeight: FontWeight.w600))),
-        Text(value, style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: colors.text)),
+        Expanded(
+            child: Text(label, style: TextStyle(fontSize: rs(14), color: on.withValues(alpha: 0.75), fontWeight: FontWeight.w600))),
+        Text(value, style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: on)),
       ]),
     );
   }

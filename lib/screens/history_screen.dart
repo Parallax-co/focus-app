@@ -113,8 +113,8 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
             ),
             SizedBox(height: rs(18)),
 
-            // Summary card: tap for detailed stats (Hero transition).
-            HistorySummaryCard(sessions: _sessions, onTap: () => openHistoryStats(context, _sessions)),
+            // Summary card: tap to expand it into detailed stats.
+            HistorySummaryCard(sessions: _sessions),
             SizedBox(height: rs(14)),
 
             // Search
