@@ -95,7 +95,7 @@ class _SplashOverlayState extends State<SplashOverlay> with SingleTickerProvider
                         '깊은 집중, 간편하게',
                         style: TextStyle(
                           fontSize: 13,
-                          color: colors.primaryDark,
+                          color: wordmarkColor.withValues(alpha: 0.6),
                           fontWeight: FontWeight.w500,
                           letterSpacing: 1.5,
                         ),

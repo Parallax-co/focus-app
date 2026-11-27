@@ -168,9 +168,9 @@ class _LoggedIn extends StatelessWidget {
     final totalMs = sessions.fold<int>(0, (a, s) => a + s.durationMs);
     final todayMs = daily[startOfDay(DateTime.now().millisecondsSinceEpoch)] ?? 0;
 
-    Widget section(String label, List<Widget> rows) => Container(
+    Widget section(String label, List<_MenuRow> rows) => Container(
           margin: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(16)),
-          padding: EdgeInsets.fromLTRB(rs(20), rs(6), rs(20), rs(4)),
+          padding: EdgeInsets.fromLTRB(rs(20), rs(6), rs(20), rs(6)),
           decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
@@ -179,7 +179,8 @@ class _LoggedIn extends StatelessWidget {
                   style: TextStyle(
                       fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
             ),
-            ...rows,
+            // Dividers only between rows, never under the last one.
+            for (var i = 0; i < rows.length; i++) rows[i].withDivider(i < rows.length - 1),
           ]),
         );
 
@@ -290,7 +291,17 @@ class _MenuRow extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool destructive;
-  const _MenuRow({required this.icon, required this.label, required this.onTap, this.destructive = false});
+  final bool divider;
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+    this.divider = true,
+  });
+
+  _MenuRow withDivider(bool show) =>
+      _MenuRow(icon: icon, label: label, onTap: onTap, destructive: destructive, divider: show);
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +312,7 @@ class _MenuRow extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(vertical: rs(15)),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: colors.borderSoft))),
+        decoration: BoxDecoration(border: divider ? Border(bottom: BorderSide(color: colors.borderSoft)) : null),
         child: Row(children: [
           SizedBox(
             width: rs(20),

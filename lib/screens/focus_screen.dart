@@ -301,7 +301,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                   SizedBox(height: rs(12)),
                   Text(
                     (isTimer ? 'Timer' : 'Focus mode').toUpperCase(),
-                    style: TextStyle(fontSize: rs(11), color: colors.primaryDark, letterSpacing: 2),
+                    style: TextStyle(fontSize: rs(11), color: wordmarkColor.withValues(alpha: 0.6), letterSpacing: 2),
                   ),
                   SizedBox(height: rs(36)),
                   SizedBox(
@@ -330,7 +330,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                           ),
                           SizedBox(height: rs(4)),
                           Text(isTimer ? '남은 시간' : '집중 시간',
-                              style: TextStyle(fontSize: rs(13), color: colors.primaryDark)),
+                              style: TextStyle(fontSize: rs(13), color: wordmarkColor.withValues(alpha: 0.6))),
                         ]),
                       ),
                     ),
@@ -472,7 +472,7 @@ class _DndNudgeState extends State<_DndNudge> with SingleTickerProviderStateMixi
                   style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: wordmarkColor)),
               SizedBox(height: rs(3)),
               Text('설정 → 집중 모드 → 방해 금지\n에서 활성화하면 더 집중할 수 있어요',
-                  style: TextStyle(fontSize: rs(11), color: colors.primaryDark, height: 17 / 11)),
+                  style: TextStyle(fontSize: rs(11), color: wordmarkColor.withValues(alpha: 0.6), height: 17 / 11)),
             ]),
           ),
         ]),
