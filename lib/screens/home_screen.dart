@@ -14,6 +14,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/duration_picker.dart';
 import '../widgets/login_required.dart';
+import '../widgets/motion.dart';
 import 'focus_screen.dart';
 
 const dailyGoalMs = 3 * 60 * 60 * 1000; // 3 hours
@@ -142,11 +143,20 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
     final stroke = rs(8);
 
     TextStyle smallTitle() => TextStyle(
-        color: colors.textFaint, fontSize: rs(11), fontWeight: FontWeight.w600, letterSpacing: 0.5);
-    TextStyle smallValue() =>
-        TextStyle(fontSize: rs(18).clamp(0, 24), fontWeight: FontWeight.bold, color: colors.text);
-    BoxDecoration card(double r) =>
-        BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(r)));
+      color: colors.textFaint,
+      fontSize: rs(11),
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.5,
+    );
+    TextStyle smallValue() => TextStyle(
+      fontSize: rs(18).clamp(0, 24),
+      fontWeight: FontWeight.bold,
+      color: colors.text,
+    );
+    BoxDecoration card(double r) => BoxDecoration(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(rs(r)),
+    );
 
     return Scaffold(
       backgroundColor: colors.bg,
@@ -156,14 +166,25 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
           padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(48)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+            children: staggered([
               SizedBox(height: rs(16)),
-              Text(_greeting(),
-                  style: TextStyle(color: colors.textFaint, fontSize: rs(13), fontWeight: FontWeight.w500)),
+              Text(
+                _greeting(),
+                style: TextStyle(
+                  color: colors.textFaint,
+                  fontSize: rs(13),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               SizedBox(height: rs(4)),
-              Text('집중할 준비 됐나요?',
-                  style: TextStyle(
-                      fontSize: rs(28).clamp(0, 36), fontWeight: FontWeight.bold, color: colors.text)),
+              Text(
+                '집중할 준비 됐나요?',
+                style: TextStyle(
+                  fontSize: rs(28).clamp(0, 36),
+                  fontWeight: FontWeight.bold,
+                  color: colors.text,
+                ),
+              ),
               SizedBox(height: rs(24)),
 
               // Today ring
@@ -171,41 +192,72 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                 padding: EdgeInsets.all(rs(20)),
                 margin: EdgeInsets.only(bottom: rs(16)),
                 decoration: card(20),
-                child: Column(children: [
-                  SizedBox(
-                    width: circleSize,
-                    height: circleSize,
-                    child: CustomPaint(
-                      painter: RingPainter(
-                        progress: progress,
-                        track: colors.border,
-                        color: colors.primary,
-                        strokeWidth: stroke,
-                        radius: radius,
-                      ),
-                      child: Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Text(_loading ? '...' : formatMs(st.todayMs),
-                              style: TextStyle(
-                                  fontSize: rs(20).clamp(0, 28),
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.text)),
-                          Text('오늘', style: TextStyle(color: colors.textFaint, fontSize: rs(12))),
-                        ]),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: circleSize,
+                      height: circleSize,
+                      child: GrowIn(
+                        value: _loading ? 0 : progress,
+                        builder: (context, ringProgress) => CustomPaint(
+                          painter: RingPainter(
+                            progress: ringProgress,
+                            track: colors.border,
+                            color: colors.primary,
+                            strokeWidth: stroke,
+                            radius: radius,
+                          ),
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_loading)
+                                  Text(
+                                    '...',
+                                    style: TextStyle(
+                                      fontSize: rs(20).clamp(0, 28),
+                                      fontWeight: FontWeight.bold,
+                                      color: colors.text,
+                                    ),
+                                  )
+                                else
+                                  CountUp(
+                                    value: st.todayMs,
+                                    format: (v) => formatMs(v.round()),
+                                    style: TextStyle(
+                                      fontSize: rs(20).clamp(0, 28),
+                                      fontWeight: FontWeight.bold,
+                                      color: colors.text,
+                                    ),
+                                  ),
+                                Text(
+                                  '오늘',
+                                  style: TextStyle(
+                                    color: colors.textFaint,
+                                    fontSize: rs(12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(height: rs(4) + rs(8)),
-                  Text(
-                    _loading
-                        ? '학습 기록을 불러오는 중...'
-                        : st.todayMs == 0
-                            ? '아직 세션이 없어요 — 시작해볼까요!'
-                            : '오늘 목표의 $pct%를 달성했어요',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: colors.textMuted, fontSize: rs(13)),
-                  ),
-                ]),
+                    SizedBox(height: rs(4) + rs(8)),
+                    Text(
+                      _loading
+                          ? '학습 기록을 불러오는 중...'
+                          : st.todayMs == 0
+                          ? '아직 세션이 없어요 — 시작해볼까요!'
+                          : '오늘 목표의 $pct%를 달성했어요',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: colors.textMuted,
+                        fontSize: rs(13),
+                      ),
+                    ),
+                  ],
+                ),
               ),
 
               // Start button
@@ -219,94 +271,148 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                     borderRadius: BorderRadius.circular(rs(20)),
                     boxShadow: primaryShadow(colors.primary),
                   ),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    AppIcon('play', size: rs(16), color: colors.onPrimary),
-                    SizedBox(width: rs(8)),
-                    Text('집중 시작',
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AppIcon('play', size: rs(16), color: colors.onPrimary),
+                      SizedBox(width: rs(8)),
+                      Text(
+                        '집중 시작',
                         style: TextStyle(
-                            color: colors.onPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: rs(16).clamp(0, 20))),
-                  ]),
+                          color: colors.onPrimary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: rs(16).clamp(0, 20),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
               // Week + streak
               Padding(
                 padding: EdgeInsets.only(bottom: rs(16)),
-                child: Row(children: [
-                  Expanded(
-                    child: Container(
-                      padding: EdgeInsets.all(rs(18)),
-                      decoration: card(18),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('이번 주', style: smallTitle()),
-                        SizedBox(height: rs(6)),
-                        Text(_loading ? '...' : st.weekMs > 0 ? formatMs(st.weekMs) : '—', style: smallValue()),
-                      ]),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: EdgeInsets.all(rs(18)),
+                        decoration: card(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('이번 주', style: smallTitle()),
+                            SizedBox(height: rs(6)),
+                            _loading || st.weekMs == 0
+                                ? Text(
+                                    _loading ? '...' : '—',
+                                    style: smallValue(),
+                                  )
+                                : CountUp(
+                                    value: st.weekMs,
+                                    format: (v) => formatMs(v.round()),
+                                    style: smallValue(),
+                                  ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                  SizedBox(width: rs(12)),
-                  Expanded(
-                    child: Container(
-                      padding: EdgeInsets.all(rs(18)),
-                      decoration: card(18),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('연속 일수', style: smallTitle()),
-                        SizedBox(height: rs(6)),
-                        if (_loading)
-                          Text('...', style: smallValue())
-                        else if (st.streakDays > 0)
-                          Row(children: [
-                            AppIcon('flame', size: rs(16), color: colors.warning),
-                            SizedBox(width: rs(4)),
-                            Text('${st.streakDays}일', style: smallValue()),
-                          ])
-                        else
-                          Text('—', style: smallValue()),
-                      ]),
+                    SizedBox(width: rs(12)),
+                    Expanded(
+                      child: Container(
+                        padding: EdgeInsets.all(rs(18)),
+                        decoration: card(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('연속 일수', style: smallTitle()),
+                            SizedBox(height: rs(6)),
+                            if (_loading)
+                              Text('...', style: smallValue())
+                            else if (st.streakDays > 0)
+                              Row(
+                                children: [
+                                  AppIcon(
+                                    'flame',
+                                    size: rs(16),
+                                    color: colors.warning,
+                                  ),
+                                  SizedBox(width: rs(4)),
+                                  Text(
+                                    '${st.streakDays}일',
+                                    style: smallValue(),
+                                  ),
+                                ],
+                              )
+                            else
+                              Text('—', style: smallValue()),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ]),
+                  ],
+                ),
               ),
 
               // Recent sessions
               Container(
                 padding: EdgeInsets.all(rs(20)),
                 decoration: card(20),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Padding(
-                    padding: EdgeInsets.only(bottom: rs(8)),
-                    child: Text('최근 세션', style: smallTitle()),
-                  ),
-                  if (_loading || st.recent.isEmpty)
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Padding(
-                      padding: EdgeInsets.only(top: rs(8)),
-                      child: Text(
-                        _loading ? '최근 세션 불러오는 중...' : '세션을 완료하면 여기에 표시돼요',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: colors.textFaint, fontSize: rs(13)),
-                      ),
-                    )
-                  else
-                    for (var i = 0; i < st.recent.length; i++)
-                      Container(
-                        padding: EdgeInsets.symmetric(vertical: rs(8)),
-                        decoration: BoxDecoration(
-                          border: i == st.recent.length - 1
-                              ? null
-                              : Border(bottom: BorderSide(color: colors.border)),
+                      padding: EdgeInsets.only(bottom: rs(8)),
+                      child: Text('최근 세션', style: smallTitle()),
+                    ),
+                    if (_loading || st.recent.isEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(top: rs(8)),
+                        child: Text(
+                          _loading ? '최근 세션 불러오는 중...' : '세션을 완료하면 여기에 표시돼요',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: colors.textFaint,
+                            fontSize: rs(13),
+                          ),
                         ),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Text(st.recent[i].$1, style: TextStyle(color: colors.textMuted, fontSize: rs(13))),
-                          Text(formatMs(st.recent[i].$2),
-                              style: TextStyle(
-                                  color: colors.primary, fontWeight: FontWeight.w600, fontSize: rs(13))),
-                        ]),
-                      ),
-                ]),
+                      )
+                    else
+                      for (var i = 0; i < st.recent.length; i++)
+                        Container(
+                          padding: EdgeInsets.symmetric(vertical: rs(8)),
+                          decoration: BoxDecoration(
+                            border: i == st.recent.length - 1
+                                ? null
+                                : Border(
+                                    bottom: BorderSide(color: colors.border),
+                                  ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                st.recent[i].$1,
+                                style: TextStyle(
+                                  color: colors.textMuted,
+                                  fontSize: rs(13),
+                                ),
+                              ),
+                              Text(
+                                formatMs(st.recent[i].$2),
+                                style: TextStyle(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: rs(13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                  ],
+                ),
               ),
-            ],
+            ]),
           ),
         ),
       ),
@@ -340,34 +446,53 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('집중 세션 시작',
-              style: TextStyle(fontSize: rs(20), fontWeight: FontWeight.w800, color: colors.text)),
+          Text(
+            '집중 세션 시작',
+            style: TextStyle(
+              fontSize: rs(20),
+              fontWeight: FontWeight.w800,
+              color: colors.text,
+            ),
+          ),
           SizedBox(height: rs(4)),
-          Text('스톱워치 또는 타이머 중에서 선택하세요',
-              style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
+          Text(
+            '스톱워치 또는 타이머 중에서 선택하세요',
+            style: TextStyle(fontSize: rs(13), color: colors.textFaint),
+          ),
           SizedBox(height: rs(20)),
           Container(
             padding: EdgeInsets.all(rs(4)),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(14))),
-            child: Row(children: [
-              _ModeButton(
-                label: '스톱워치',
-                selected: _mode == FocusMode.stopwatch,
-                onTap: () => setState(() => _mode = FocusMode.stopwatch),
-              ),
-              _ModeButton(
-                label: '타이머',
-                selected: _mode == FocusMode.timer,
-                onTap: () => setState(() => _mode = FocusMode.timer),
-              ),
-            ]),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(rs(14)),
+            ),
+            child: Row(
+              children: [
+                _ModeButton(
+                  label: '스톱워치',
+                  selected: _mode == FocusMode.stopwatch,
+                  onTap: () => setState(() => _mode = FocusMode.stopwatch),
+                ),
+                _ModeButton(
+                  label: '타이머',
+                  selected: _mode == FocusMode.timer,
+                  onTap: () => setState(() => _mode = FocusMode.timer),
+                ),
+              ],
+            ),
           ),
           SizedBox(height: rs(20)),
           if (_mode == FocusMode.timer) ...[
-            Text('시간 설정',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+            Text(
+              '시간 설정',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: rs(11),
+                color: colors.textFaint,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
             SizedBox(height: rs(8)),
             TimeWheelPicker(
               hours: _h,
@@ -383,8 +508,11 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             if (_totalMs > 0 && _totalMs < _minTimerMs)
               Padding(
                 padding: EdgeInsets.only(top: rs(8)),
-                child: Text('최소 1분 이상 설정해주세요',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: rs(12), color: colors.danger)),
+                child: Text(
+                  '최소 1분 이상 설정해주세요',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: rs(12), color: colors.danger),
+                ),
               ),
           ],
           SizedBox(height: rs(20)),
@@ -392,13 +520,24 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             opacity: canStart ? 1 : 0.4,
             child: Tap(
               activeOpacity: 0.85,
-              onTap: canStart ? () => Navigator.of(context).pop((_mode, _totalMs)) : null,
+              onTap: canStart
+                  ? () => Navigator.of(context).pop((_mode, _totalMs))
+                  : null,
               child: Container(
                 padding: EdgeInsets.symmetric(vertical: rs(16)),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(20))),
-                child: Text('시작하기',
-                    style: TextStyle(color: colors.onPrimary, fontWeight: FontWeight.w800, fontSize: rs(15))),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(rs(20)),
+                ),
+                child: Text(
+                  '시작하기',
+                  style: TextStyle(
+                    color: colors.onPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: rs(15),
+                  ),
+                ),
               ),
             ),
           ),
@@ -412,7 +551,11 @@ class _ModeButton extends StatefulWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  const _ModeButton({required this.label, required this.selected, required this.onTap});
+  const _ModeButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   @override
   State<_ModeButton> createState() => _ModeButtonState();
 }
@@ -440,11 +583,14 @@ class _ModeButtonState extends State<_ModeButton> {
               color: widget.selected ? colors.bg : Colors.transparent,
               borderRadius: BorderRadius.circular(rs(11)),
             ),
-            child: Text(widget.label,
-                style: TextStyle(
-                    fontSize: rs(14),
-                    fontWeight: FontWeight.w700,
-                    color: widget.selected ? colors.text : colors.textFaint)),
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: rs(14),
+                fontWeight: FontWeight.w700,
+                color: widget.selected ? colors.text : colors.textFaint,
+              ),
+            ),
           ),
         ),
       ),

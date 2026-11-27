@@ -13,6 +13,7 @@ import 'screens/stats_screen.dart';
 import 'screens/study_end_screen.dart';
 import 'screens/summary_screen.dart';
 import 'widgets/app_shell.dart';
+import 'widgets/motion.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -28,61 +29,89 @@ GoRouter buildRouter(String initialLocation) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/',
-              builder: (_, __) => const HomeScreen(),
-              routes: [
-                GoRoute(
-                  path: 'summary',
-                  builder: (_, s) => SummaryScreen(args: s.extra as SummaryArgs),
-                ),
-              ],
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/friends',
-              builder: (_, __) => const FriendsScreen(),
-              routes: [
-                GoRoute(
-                  path: 'profile/:uid',
-                  builder: (_, s) => FriendProfileScreen(uid: s.pathParameters['uid']!),
-                ),
-              ],
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/stats', builder: (_, __) => const StatsScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, __) => const HomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'summary',
+                    pageBuilder: (_, s) => fadeRisePage(
+                      s,
+                      SummaryScreen(args: s.extra as SummaryArgs),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/history',
+                builder: (_, __) => const HistoryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/friends',
+                builder: (_, __) => const FriendsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'profile/:uid',
+                    pageBuilder: (_, s) => fadeRisePage(
+                      s,
+                      FriendProfileScreen(uid: s.pathParameters['uid']!),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/stats', builder: (_, __) => const StatsScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (_, __) => const ProfileScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       // Full-screen routes without the tab bar.
       GoRoute(
         path: '/focus',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, s) => FocusScreen(args: s.extra as FocusArgs?),
+        pageBuilder: (_, s) =>
+            fadeRisePage(s, FocusScreen(args: s.extra as FocusArgs?)),
       ),
       GoRoute(
         path: '/study-end',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, s) => StudyEndScreen(args: s.extra as StudyEndArgs),
+        pageBuilder: (_, s) =>
+            fadeRisePage(s, StudyEndScreen(args: s.extra as StudyEndArgs)),
       ),
       GoRoute(
         path: '/camera',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, s) => CameraScreen(existing: (s.extra as List<String>?) ?? const []),
+        pageBuilder: (_, s) => fadeRisePage(
+          s,
+          CameraScreen(existing: (s.extra as List<String>?) ?? const []),
+        ),
       ),
       GoRoute(
         path: '/quiz',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, s) => QuizScreen(args: s.extra as QuizArgs),
+        pageBuilder: (_, s) =>
+            fadeRisePage(s, QuizScreen(args: s.extra as QuizArgs)),
       ),
     ],
   );

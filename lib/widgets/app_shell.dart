@@ -28,12 +28,14 @@ class AppShell extends StatelessWidget {
     final dark = theme.isDark;
     final bg = dark ? colors.bg : colors.primary;
     final active = dark ? colors.primary : colors.onPrimary;
-    final inactive = dark ? colors.textFaint : const Color.fromRGBO(255, 255, 255, 0.55);
+    final inactive = dark
+        ? colors.textFaint
+        : const Color.fromRGBO(255, 255, 255, 0.55);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: colors.bg,
-      body: shell,
+      body: _TabFade(index: shell.currentIndex, child: shell),
       bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: hideTabBar,
         builder: (context, hidden, _) {
@@ -43,7 +45,9 @@ class AppShell extends StatelessWidget {
               color: bg,
               border: Border(
                 top: BorderSide(
-                  color: dark ? const Color.fromRGBO(255, 255, 255, 0.08) : colors.primaryDark,
+                  color: dark
+                      ? const Color.fromRGBO(255, 255, 255, 0.08)
+                      : colors.primaryDark,
                 ),
               ),
             ),
@@ -56,18 +60,29 @@ class AppShell extends StatelessWidget {
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                        onTap: () => shell.goBranch(
+                          i,
+                          initialLocation: i == shell.currentIndex,
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            AppIcon(_tabs[i].$2, size: 25, color: i == shell.currentIndex ? active : inactive),
+                            AppIcon(
+                              _tabs[i].$2,
+                              size: 25,
+                              color: i == shell.currentIndex
+                                  ? active
+                                  : inactive,
+                            ),
                             const SizedBox(height: 3),
                             Text(
                               _tabs[i].$1,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: i == shell.currentIndex ? active : inactive,
+                                color: i == shell.currentIndex
+                                    ? active
+                                    : inactive,
                               ),
                             ),
                           ],
@@ -82,4 +97,54 @@ class AppShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Replays a quick fade + rise whenever the selected tab changes. The shell
+/// itself is never rebuilt with a new key, so each tab keeps its state.
+class _TabFade extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const _TabFade({required this.index, required this.child});
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    child: widget.child,
+    builder: (_, child) {
+      final t = Curves.easeOutCubic.transform(_c.value);
+      return Opacity(
+        opacity: 0.35 + 0.65 * t,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - t)),
+          child: child,
+        ),
+      );
+    },
+  );
 }

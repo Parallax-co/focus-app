@@ -18,7 +18,13 @@ class Tap extends StatefulWidget {
   final VoidCallback? onTap;
   final double activeOpacity;
   final bool disabled;
-  const Tap({super.key, required this.child, this.onTap, this.activeOpacity = 0.2, this.disabled = false});
+  const Tap({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.activeOpacity = 0.2,
+    this.disabled = false,
+  });
 
   @override
   State<Tap> createState() => _TapState();
@@ -35,10 +41,18 @@ class _TapState extends State<Tap> {
       onTapUp: enabled ? (_) => setState(() => _down = false) : null,
       onTapCancel: enabled ? () => setState(() => _down = false) : null,
       onTap: enabled ? widget.onTap : null,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 120),
-        opacity: _down ? widget.activeOpacity : 1,
-        child: widget.child,
+      // Pressed: shrink slightly and dim; release springs back.
+      child: AnimatedScale(
+        scale: _down ? 0.97 : 1,
+        duration: Duration(milliseconds: _down ? 90 : 220),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 120),
+          opacity: _down
+              ? (widget.activeOpacity < 0.6 ? 0.6 : widget.activeOpacity)
+              : 1,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -50,20 +64,26 @@ class SectionLabel extends StatelessWidget {
   final double size;
   final EdgeInsets padding;
   final double letterSpacing;
-  const SectionLabel(this.text, {super.key, required this.size, this.padding = EdgeInsets.zero, this.letterSpacing = 0.5});
+  const SectionLabel(
+    this.text, {
+    super.key,
+    required this.size,
+    this.padding = EdgeInsets.zero,
+    this.letterSpacing = 0.5,
+  });
   @override
   Widget build(BuildContext context) => Padding(
-        padding: padding,
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: size,
-            color: context.colors.textFaint,
-            fontWeight: FontWeight.w700,
-            letterSpacing: letterSpacing,
-          ),
-        ),
-      );
+    padding: padding,
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: size,
+        color: context.colors.textFaint,
+        fontWeight: FontWeight.w700,
+        letterSpacing: letterSpacing,
+      ),
+    ),
+  );
 }
 
 /// Circular progress ring (react-native-svg circles with dash offset).
@@ -128,7 +148,10 @@ class RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RingPainter old) =>
-      old.progress != progress || old.color != color || old.track != track || old.radius != radius;
+      old.progress != progress ||
+      old.color != color ||
+      old.track != track ||
+      old.radius != radius;
 }
 
 /// Displays a photo stored as a data: URL or http(s) URL.
@@ -143,7 +166,12 @@ class PhotoImage extends StatelessWidget {
     final error = (BuildContext _, Object __, StackTrace? ___) =>
         Container(color: context.colors.surfaceAlt);
     if (bytes != null) {
-      return Image.memory(bytes, fit: fit, gaplessPlayback: true, errorBuilder: error);
+      return Image.memory(
+        bytes,
+        fit: fit,
+        gaplessPlayback: true,
+        errorBuilder: error,
+      );
     }
     return Image.network(uri, fit: fit, errorBuilder: error);
   }
@@ -210,18 +238,27 @@ Future<T?> showAppSheet<T>(
     useRootNavigator: true,
     backgroundColor: Colors.transparent,
     barrierColor: barrier,
+    sheetAnimationStyle: AnimationStyle(
+      duration: const Duration(milliseconds: 360),
+      reverseDuration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    ),
     builder: (ctx) {
       final colors = ctx.colors;
       final mq = MediaQuery.of(ctx);
       return Padding(
         padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: mq.size.height * maxHeightFactor),
+          constraints: BoxConstraints(
+            maxHeight: mq.size.height * maxHeightFactor,
+          ),
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
               color: colors.bg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
             ),
             padding: padding,
             child: Column(
@@ -233,7 +270,10 @@ Future<T?> showAppSheet<T>(
                     width: handleWidth,
                     height: 4,
                     margin: EdgeInsets.only(bottom: handleGap),
-                    decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999)),
+                    decoration: BoxDecoration(
+                      color: colors.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
                 Flexible(child: builder(ctx)),
@@ -259,8 +299,21 @@ Future<T?> showCardDialog<T>(
     barrierDismissible: dismissible,
     barrierLabel: 'dismiss',
     barrierColor: const Color.fromRGBO(0, 0, 0, 0.52),
-    transitionDuration: const Duration(milliseconds: 180),
-    transitionBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+    transitionDuration: const Duration(milliseconds: 240),
+    transitionBuilder: (_, anim, __, child) {
+      final t = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+        child: ScaleTransition(
+          scale: Tween(begin: 0.92, end: 1.0).animate(t),
+          child: child,
+        ),
+      );
+    },
     pageBuilder: (ctx, _, __) => PopScope(
       canPop: dismissible,
       child: Center(
@@ -271,7 +324,10 @@ Future<T?> showCardDialog<T>(
             child: Material(
               color: background ?? ctx.colors.bg,
               borderRadius: BorderRadius.circular(24),
-              child: Padding(padding: const EdgeInsets.all(22), child: builder(ctx)),
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: builder(ctx),
+              ),
             ),
           ),
         ),
@@ -297,21 +353,36 @@ class DialogButton extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => Tap(
-        onTap: onTap,
-        activeOpacity: 0.85,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(14)),
-          child: Text(label, style: TextStyle(fontSize: 14, fontWeight: weight, color: foreground)),
-        ),
-      );
+    onTap: onTap,
+    activeOpacity: 0.85,
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 14, fontWeight: weight, color: foreground),
+      ),
+    ),
+  );
 }
 
 /// Soft drop shadow matching the RN shadowColor=primary buttons.
-List<BoxShadow> primaryShadow(Color c, {double opacity = 0.2, double blur = 10, double dy = 4}) => [
-      BoxShadow(color: c.withValues(alpha: opacity), blurRadius: blur, offset: Offset(0, dy)),
-    ];
+List<BoxShadow> primaryShadow(
+  Color c, {
+  double opacity = 0.2,
+  double blur = 10,
+  double dy = 4,
+}) => [
+  BoxShadow(
+    color: c.withValues(alpha: opacity),
+    blurRadius: blur,
+    offset: Offset(0, dy),
+  ),
+];
 
 /// Alert.alert equivalent (title + message + 확인).
 Future<void> showAlert(BuildContext context, String title, String message) {
@@ -319,21 +390,39 @@ Future<void> showAlert(BuildContext context, String title, String message) {
     context,
     builder: (ctx) {
       final colors = ctx.colors;
-      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: colors.text)),
-        const SizedBox(height: 8),
-        Text(message, style: TextStyle(fontSize: 14, height: 20 / 14, color: colors.textMuted)),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          child: DialogButton(
-            label: '확인',
-            onTap: () => Navigator.of(ctx).pop(),
-            background: colors.primary,
-            foreground: colors.onPrimary,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: colors.text,
+            ),
           ),
-        ),
-      ]);
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: TextStyle(
+              fontSize: 14,
+              height: 20 / 14,
+              color: colors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: DialogButton(
+              label: '확인',
+              onTap: () => Navigator.of(ctx).pop(),
+              background: colors.primary,
+              foreground: colors.onPrimary,
+            ),
+          ),
+        ],
+      );
     },
   );
 }
