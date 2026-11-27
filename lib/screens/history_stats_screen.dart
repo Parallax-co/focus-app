@@ -30,7 +30,11 @@ class _SummaryHeader extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: TextStyle(fontSize: rs(11), color: on.withValues(alpha: 0.65), fontWeight: FontWeight.w600)),
             SizedBox(height: rs(3)),
-            Text(value, style: TextStyle(fontSize: rs(16), fontWeight: FontWeight.w800, color: on)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, maxLines: 1, style: TextStyle(fontSize: rs(16), fontWeight: FontWeight.w800, color: on)),
+            ),
           ]),
         );
 
@@ -242,9 +246,15 @@ class _Details extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Text(title, style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: on)),
-              const Spacer(),
+              SizedBox(width: rs(12)),
               if (trailing != null)
-                Text(trailing, style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
+                Expanded(
+                  child: Text(trailing,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: rs(12), color: on.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
+                ),
             ]),
             SizedBox(height: rs(14)),
             child,
@@ -437,35 +447,58 @@ class _WeekChart extends StatelessWidget {
     final rs = Rs.of(context);
     final on = context.colors.onPrimary;
     final max = days.fold<int>(0, (a, d) => d.$2 > a ? d.$2 : a);
-    final h = rs(100);
+    // Fixed slots for the labels and a flexible bar area, so nothing can
+    // overflow whatever the screen size or system text size.
     return SizedBox(
-      height: h + rs(40),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      height: rs(150),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < days.length; i++)
           Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-              if (days[i].$2 > 0)
-                Text(_compact(days[i].$2),
-                    style: TextStyle(
-                        fontSize: rs(10),
-                        color: on.withValues(alpha: i == todayIndex ? 1 : 0.6),
-                        fontWeight: FontWeight.w700)),
-              SizedBox(height: rs(4)),
-              Container(
-                width: rs(22),
-                height: max == 0 ? rs(4) : (h * days[i].$2 / max).clamp(rs(4), h),
-                decoration: BoxDecoration(
-                  color: on.withValues(alpha: i == todayIndex ? 1 : (days[i].$2 == 0 ? 0.12 : 0.4)),
-                  borderRadius: BorderRadius.circular(rs(7)),
-                ),
+            child: Column(children: [
+              Expanded(
+                child: LayoutBuilder(builder: (context, c) {
+                  final labelH = rs(16), gap = rs(4);
+                  final barMax = (c.maxHeight - labelH - gap).clamp(0.0, double.infinity);
+                  final barH = max == 0 ? rs(4) : (barMax * days[i].$2 / max).clamp(rs(4), barMax);
+                  return Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    SizedBox(
+                      height: labelH,
+                      child: days[i].$2 > 0
+                          ? FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(_compact(days[i].$2),
+                                  style: TextStyle(
+                                      fontSize: rs(10),
+                                      color: on.withValues(alpha: i == todayIndex ? 1 : 0.6),
+                                      fontWeight: FontWeight.w700)),
+                            )
+                          : null,
+                    ),
+                    SizedBox(height: gap),
+                    Container(
+                      width: rs(22),
+                      height: barH,
+                      decoration: BoxDecoration(
+                        color: on.withValues(alpha: i == todayIndex ? 1 : (days[i].$2 == 0 ? 0.12 : 0.4)),
+                        borderRadius: BorderRadius.circular(rs(7)),
+                      ),
+                    ),
+                  ]);
+                }),
               ),
               SizedBox(height: rs(8)),
-              Text(days[i].$1,
-                  style: TextStyle(
-                    fontSize: rs(12),
-                    color: on.withValues(alpha: i == todayIndex ? 1 : 0.6),
-                    fontWeight: i == todayIndex ? FontWeight.w800 : FontWeight.w600,
-                  )),
+              SizedBox(
+                height: rs(18),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(days[i].$1,
+                      style: TextStyle(
+                        fontSize: rs(12),
+                        color: on.withValues(alpha: i == todayIndex ? 1 : 0.6),
+                        fontWeight: i == todayIndex ? FontWeight.w800 : FontWeight.w600,
+                      )),
+                ),
+              ),
             ]),
           ),
       ]),
@@ -480,7 +513,7 @@ String _compact(int ms) {
     final h = mins / 60;
     return h >= 10 ? '${h.round()}h' : '${h.toStringAsFixed(1)}h';
   }
-  return '${mins}m';
+  return mins == 0 ? '<1m' : '${mins}m';
 }
 
 class _Heatmap extends StatelessWidget {
@@ -609,8 +642,20 @@ class _RecordRow extends StatelessWidget {
         ),
         SizedBox(width: rs(12)),
         Expanded(
-            child: Text(label, style: TextStyle(fontSize: rs(14), color: on.withValues(alpha: 0.75), fontWeight: FontWeight.w600))),
-        Text(value, style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: on)),
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: rs(14), color: on.withValues(alpha: 0.75), fontWeight: FontWeight.w600))),
+        SizedBox(width: rs(8)),
+        // Value keeps its natural width (label shrinks first), capped so it can't overflow.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: rs(190)),
+          child: Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: on)),
+        ),
       ]),
     );
   }
