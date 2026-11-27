@@ -93,19 +93,17 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
             .toList();
     final groups = _group(filtered);
     final totalMs = _sessions.fold<int>(0, (a, s) => a + s.durationMs);
+    final studyDays = _sessions.map((s) => DateTime(s.start.year, s.start.month, s.start.day)).toSet().length;
+    final avgMs = _sessions.isEmpty ? 0 : (totalMs ~/ _sessions.length) ~/ 60000 * 60000; // whole minutes
 
-    Widget stripItem(String label, String value) => Expanded(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: rs(16)),
-            child: Column(children: [
-              Text(label,
-                  style: TextStyle(
-                      fontSize: rs(10), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-              SizedBox(height: rs(4)),
-              Text(value,
-                  style: TextStyle(fontSize: rs(18).clamp(0, 24), fontWeight: FontWeight.w800, color: colors.text)),
-            ]),
-          ),
+    Widget heroStat(String label, String value) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: TextStyle(
+                    fontSize: rs(11), color: colors.onPrimary.withValues(alpha: 0.65), fontWeight: FontWeight.w600)),
+            SizedBox(height: rs(3)),
+            Text(value, style: TextStyle(fontSize: rs(16), fontWeight: FontWeight.w800, color: colors.onPrimary)),
+          ]),
         );
 
     return Scaffold(
@@ -113,78 +111,119 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(48)),
+          padding: EdgeInsets.fromLTRB(rs(20), 0, rs(20), rs(48)),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             SizedBox(height: rs(20)),
-            Text('학습 기록',
-                style: TextStyle(fontSize: rs(26).clamp(0, 32), fontWeight: FontWeight.w800, color: colors.text)),
-            SizedBox(height: rs(2)),
-            Text('그동안 쌓아온 집중의 시간들', style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
-            SizedBox(height: rs(20)),
-            Container(
-              decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
-              child: IntrinsicHeight(
-                child: Row(children: [
-                  stripItem('총 세션', '${_sessions.length}회'),
-                  Container(width: 1, margin: EdgeInsets.symmetric(vertical: rs(12)), color: colors.border),
-                  stripItem('총 집중 시간', formatMs(totalMs)),
-                ]),
-              ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: rs(4)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('기록',
+                    style: TextStyle(fontSize: rs(28).clamp(0, 34), fontWeight: FontWeight.w800, color: colors.text)),
+                SizedBox(height: rs(2)),
+                Text('그동안 쌓아온 집중의 시간들', style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
+              ]),
             ),
-            SizedBox(height: rs(20)),
+            SizedBox(height: rs(18)),
+
+            // Summary card
             Container(
-              padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(2)),
-              decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(16))),
+              padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(18)),
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(rs(22)),
+                boxShadow: primaryShadow(colors.primary, opacity: 0.22, blur: 18, dy: 8),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('총 집중 시간',
+                    style: TextStyle(
+                        fontSize: rs(12), color: colors.onPrimary.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
+                SizedBox(height: rs(4)),
+                Text(formatMs(totalMs),
+                    style: TextStyle(
+                        fontSize: rs(30).clamp(0, 36),
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: colors.onPrimary)),
+                SizedBox(height: rs(16)),
+                Container(height: 1, color: colors.onPrimary.withValues(alpha: 0.15)),
+                SizedBox(height: rs(14)),
+                Row(children: [
+                  heroStat('세션', '${_sessions.length}회'),
+                  heroStat('공부한 날', '$studyDays일'),
+                  heroStat('평균', _sessions.isEmpty ? '—' : formatMs(avgMs)),
+                ]),
+              ]),
+            ),
+            SizedBox(height: rs(14)),
+
+            // Search
+            Container(
+              height: rs(48),
+              padding: EdgeInsets.symmetric(horizontal: rs(16)),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(rs(14)),
+              ),
               child: Row(children: [
-                AppIcon('search-outline', size: rs(16), color: colors.textFaint),
-                SizedBox(width: rs(8)),
+                AppIcon('search-outline', size: rs(18), color: colors.textFaint),
+                SizedBox(width: rs(10)),
                 Expanded(
                   child: TextField(
                     controller: _search,
-                    style: TextStyle(fontSize: rs(13), color: colors.text),
+                    style: TextStyle(fontSize: rs(14), color: colors.text),
                     decoration: InputDecoration(
+                      isCollapsed: true,
                       border: InputBorder.none,
                       hintText: '과목 또는 노트 내용 검색',
-                      hintStyle: TextStyle(color: colors.textFaint),
+                      hintStyle: TextStyle(color: colors.textFaint, fontSize: rs(14)),
                     ),
                   ),
                 ),
                 if (_search.text.isNotEmpty)
                   Tap(
                     onTap: _search.clear,
-                    child: AppIcon('close-circle', size: rs(16), color: colors.textFaint),
+                    child: AppIcon('close-circle', size: rs(18), color: colors.textFaint),
                   ),
               ]),
             ),
-            SizedBox(height: rs(20)),
+            SizedBox(height: rs(22)),
+
             if (groups.isEmpty)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: rs(64)),
+                padding: EdgeInsets.symmetric(vertical: rs(56)),
                 child: Column(children: [
-                  AppIcon('calendar-outline', size: rs(32), color: colors.textFaint),
-                  SizedBox(height: rs(12)),
-                  Text(q.isNotEmpty ? '검색 결과가 없습니다.' : '아직 기록된 세션이 없습니다.',
-                      style: TextStyle(fontSize: rs(14), color: colors.textFaint)),
+                  Container(
+                    width: rs(64),
+                    height: rs(64),
+                    decoration: BoxDecoration(color: colors.primarySoft, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: AppIcon(q.isNotEmpty ? 'search-outline' : 'book', size: rs(28), color: colors.primary),
+                  ),
+                  SizedBox(height: rs(14)),
+                  Text(q.isNotEmpty ? '검색 결과가 없어요' : '아직 기록이 없어요',
+                      style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w700, color: colors.text)),
+                  SizedBox(height: rs(4)),
+                  Text(q.isNotEmpty ? '다른 단어로 검색해보세요' : '집중 세션을 끝내면 여기에 쌓여요',
+                      style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
                 ]),
               )
             else
               for (final g in groups) ...[
                 Padding(
-                  padding: EdgeInsets.only(top: rs(4), bottom: rs(10)),
-                  child: Text(g.$1,
-                      style: TextStyle(
-                          fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-                ),
-                Container(
-                  margin: EdgeInsets.only(bottom: rs(16)),
-                  padding: EdgeInsets.symmetric(horizontal: rs(16)),
-                  decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
-                  child: Column(children: [
-                    for (var i = 0; i < g.$2.length; i++)
-                      _SessionRow(session: g.$2[i], isLast: i == g.$2.length - 1, onTap: () => _open(g.$2[i])),
+                  padding: EdgeInsets.fromLTRB(rs(4), 0, rs(4), rs(10)),
+                  child: Row(children: [
+                    Text(g.$1, style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: colors.text)),
+                    SizedBox(width: rs(8)),
+                    Text('${g.$2.length}개',
+                        style: TextStyle(fontSize: rs(12), color: colors.textFaint, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text(formatMs(g.$2.fold<int>(0, (a, s) => a + s.durationMs)),
+                        style: TextStyle(fontSize: rs(13), color: colors.primary, fontWeight: FontWeight.w700)),
                   ]),
                 ),
+                for (final s in g.$2) _SessionCard(session: s, onTap: () => _open(s)),
+                SizedBox(height: rs(14)),
               ],
           ],
         ),
@@ -193,11 +232,10 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
   }
 }
 
-class _SessionRow extends StatelessWidget {
+class _SessionCard extends StatelessWidget {
   final Session session;
-  final bool isLast;
   final VoidCallback onTap;
-  const _SessionRow({required this.session, required this.isLast, required this.onTap});
+  const _SessionCard({required this.session, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -205,55 +243,71 @@ class _SessionRow extends StatelessWidget {
     final colors = context.colors;
     final s = session;
     final note = s.noteText?.trim() ?? '';
-    return Tap(
-      activeOpacity: 0.75,
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(vertical: rs(14)),
-        decoration: BoxDecoration(border: isLast ? null : Border(bottom: BorderSide(color: colors.border))),
-        child: Row(children: [
-          Container(
-            width: 3,
-            height: 42,
-            decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(3))),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text((s.subject?.isNotEmpty ?? false) ? s.subject! : '공부 세션',
-                      style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w700, color: colors.text)),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
-                  decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(8))),
-                  child: Text(formatMs(s.durationMs),
-                      style: TextStyle(fontSize: rs(11), color: colors.primary, fontWeight: FontWeight.w700)),
-                ),
-              ]),
-              const SizedBox(height: 5),
-              Row(children: [
-                AppIcon('time-outline', size: rs(11), color: colors.textFaint),
-                const SizedBox(width: 4),
+    final title = (s.subject?.isNotEmpty ?? false) ? s.subject! : '공부 세션';
+    final hasSummary = (s.aiSummary?.trim() ?? '').isNotEmpty;
+
+    Widget tag(String icon, String label) => Container(
+          margin: EdgeInsets.only(right: rs(6)),
+          padding: EdgeInsets.symmetric(horizontal: rs(8), vertical: rs(4)),
+          decoration: BoxDecoration(color: colors.bg, borderRadius: BorderRadius.circular(rs(8))),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            AppIcon(icon, size: rs(12), color: colors.textMuted),
+            SizedBox(width: rs(4)),
+            Text(label, style: TextStyle(fontSize: rs(11), color: colors.textMuted, fontWeight: FontWeight.w600)),
+          ]),
+        );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: rs(8)),
+      child: Tap(
+        activeOpacity: 0.75,
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.all(rs(16)),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: rs(42),
+              height: rs(42),
+              decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(12))),
+              alignment: Alignment.center,
+              child: Text(title.characters.first,
+                  style: TextStyle(fontSize: rs(17), fontWeight: FontWeight.w800, color: colors.primary)),
+            ),
+            SizedBox(width: rs(12)),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w700, color: colors.text)),
+                  ),
+                  SizedBox(width: rs(8)),
+                  Text(formatMs(s.durationMs),
+                      style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.primary)),
+                ]),
+                SizedBox(height: rs(3)),
                 Text(formatClock(s.start), style: TextStyle(fontSize: rs(12), color: colors.textFaint)),
-                if (s.allPhotos.isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  AppIcon('image-outline', size: rs(11), color: colors.primary),
+                if (note.isNotEmpty) ...[
+                  SizedBox(height: rs(8)),
+                  Text(note,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: rs(13), color: colors.textMuted, height: 1.45)),
+                ],
+                if (s.allPhotos.isNotEmpty || hasSummary) ...[
+                  SizedBox(height: rs(10)),
+                  Row(children: [
+                    if (s.allPhotos.isNotEmpty) tag('image-outline', '사진 ${s.allPhotos.length}'),
+                    if (hasSummary) tag('sparkles', 'AI 요약'),
+                  ]),
                 ],
               ]),
-              if (note.isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Text(s.noteText!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: rs(12), color: colors.textMuted, height: 18 / 12)),
-              ],
-            ]),
-          ),
-          const SizedBox(width: 12),
-          AppIcon('chevron-forward', size: rs(14), color: colors.border),
-        ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
