@@ -226,7 +226,7 @@ class _LoggedIn extends StatelessWidget {
           ),
           _MenuRow(icon: 'lock', label: '비밀번호 변경', onTap: () => showAppSheet(context, builder: (_) => const _ChangePasswordSheet())),
           _MenuRow(icon: 'bell-o', label: '알림 설정', onTap: () => showAppSheet(context, builder: (_) => const _NotificationsSheet())),
-          _MenuRow(icon: 'paint-brush', label: '테마 설정', onTap: () => showAppSheet(context, builder: (_) => const _ThemeSheet())),
+          _MenuRow(icon: 'moon-outline', label: '화면 모드', onTap: () => showAppSheet(context, builder: (_) => const _ThemeSheet())),
         ]),
         section('앱', [
           _MenuRow(icon: 'bar-chart', label: '통계 보기', onTap: () => context.go('/stats')),
@@ -767,7 +767,7 @@ class _ThemeSheet extends StatelessWidget {
       (ThemeModePref.system, '시스템', 'phone-portrait-outline'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      const _SheetHeader('테마 설정', '원하는 색상과 모드를 선택하세요'),
+      const _SheetHeader('화면 모드', '밝은 화면과 어두운 화면 중에서 선택하세요'),
       Flexible(
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -801,13 +801,6 @@ class _ThemeSheet extends StatelessWidget {
                   ),
               ]),
             ),
-            LayoutBuilder(builder: (context, c) {
-              final w = (c.maxWidth - rs(10)) / 2;
-              return Wrap(spacing: rs(10), runSpacing: rs(10), children: [
-                for (final key in themeOrder) _ThemeTile(themeKey: key, width: w),
-              ]);
-            }),
-            SizedBox(height: rs(8)),
           ]),
         ),
       ),
@@ -815,64 +808,3 @@ class _ThemeSheet extends StatelessWidget {
   }
 }
 
-class _ThemeTile extends StatelessWidget {
-  final ThemeKey themeKey;
-  final double width;
-  const _ThemeTile({required this.themeKey, required this.width});
-
-  @override
-  Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final ctl = context.watch<ThemeController>();
-    final t = themes[themeKey]!;
-    final p = ctl.isDark ? t.dark : t.light;
-    final selected = ctl.themeKey == themeKey;
-    return Tap(
-      activeOpacity: 0.85,
-      onTap: () => ctl.setThemeKey(themeKey),
-      child: Container(
-        width: width,
-        padding: EdgeInsets.all(rs(14)),
-        decoration: BoxDecoration(
-          color: p.bg,
-          borderRadius: BorderRadius.circular(rs(18)),
-          border: Border.all(color: selected ? ctl.colors.primary : p.border, width: 2),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-                width: rs(28),
-                height: rs(28),
-                decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(rs(8)))),
-            SizedBox(width: rs(6)),
-            Container(
-              width: rs(20),
-              height: rs(28),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(rs(7)),
-                border: Border.all(color: p.borderSoft),
-              ),
-            ),
-            SizedBox(width: rs(6)),
-            Container(
-                width: rs(16),
-                height: rs(28),
-                decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(rs(6)))),
-            const Spacer(),
-            if (selected)
-              Container(
-                width: rs(22),
-                height: rs(22),
-                decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle),
-                alignment: Alignment.center,
-                child: AppIcon('checkmark', size: rs(13), color: p.onPrimary),
-              ),
-          ]),
-          SizedBox(height: rs(10)),
-          Text(t.label, style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w700, color: p.text)),
-        ]),
-      ),
-    );
-  }
-}
