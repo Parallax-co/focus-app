@@ -11,6 +11,7 @@ import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
+import 'history_stats_screen.dart';
 import 'quiz_screen.dart';
 
 List<(String, List<Session>)> _group(List<Session> sessions) {
@@ -92,20 +93,6 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                 (s.subject ?? '').toLowerCase().contains(q) || (s.noteText ?? '').toLowerCase().contains(q))
             .toList();
     final groups = _group(filtered);
-    final totalMs = _sessions.fold<int>(0, (a, s) => a + s.durationMs);
-    final studyDays = _sessions.map((s) => DateTime(s.start.year, s.start.month, s.start.day)).toSet().length;
-    final avgMs = _sessions.isEmpty ? 0 : (totalMs ~/ _sessions.length) ~/ 60000 * 60000; // whole minutes
-
-    Widget heroStat(String label, String value) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label,
-                style: TextStyle(
-                    fontSize: rs(11), color: colors.onPrimary.withValues(alpha: 0.65), fontWeight: FontWeight.w600)),
-            SizedBox(height: rs(3)),
-            Text(value, style: TextStyle(fontSize: rs(16), fontWeight: FontWeight.w800, color: colors.onPrimary)),
-          ]),
-        );
-
     return Scaffold(
       backgroundColor: colors.bg,
       body: SafeArea(
@@ -126,35 +113,8 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
             ),
             SizedBox(height: rs(18)),
 
-            // Summary card
-            Container(
-              padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(18)),
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(rs(22)),
-                boxShadow: primaryShadow(colors.primary, opacity: 0.22, blur: 18, dy: 8),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('총 집중 시간',
-                    style: TextStyle(
-                        fontSize: rs(12), color: colors.onPrimary.withValues(alpha: 0.7), fontWeight: FontWeight.w600)),
-                SizedBox(height: rs(4)),
-                Text(formatMs(totalMs),
-                    style: TextStyle(
-                        fontSize: rs(30).clamp(0, 36),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: colors.onPrimary)),
-                SizedBox(height: rs(16)),
-                Container(height: 1, color: colors.onPrimary.withValues(alpha: 0.15)),
-                SizedBox(height: rs(14)),
-                Row(children: [
-                  heroStat('세션', '${_sessions.length}회'),
-                  heroStat('공부한 날', '$studyDays일'),
-                  heroStat('평균', _sessions.isEmpty ? '—' : formatMs(avgMs)),
-                ]),
-              ]),
-            ),
+            // Summary card: tap for detailed stats (Hero transition).
+            HistorySummaryCard(sessions: _sessions, onTap: () => openHistoryStats(context, _sessions)),
             SizedBox(height: rs(14)),
 
             // Search
