@@ -1,4 +1,4 @@
-// Mirrors utils/quiz.ts — OX quiz generation through the Vercel API route.
+// 객관식 (multiple choice) quiz generation through the Vercel API route.
 import 'dart:async';
 import 'dart:convert';
 
@@ -10,9 +10,15 @@ enum Difficulty { easy, medium, hard }
 
 class QuizQuestion {
   final String question;
-  final String answer; // "O" | "X"
+  final List<String> options; // 4 choices (2 if the server still sends O/X)
+  final String answer; // index of the correct option, as a string ("0".."3")
   final String explanation;
-  const QuizQuestion({required this.question, required this.answer, required this.explanation});
+  const QuizQuestion({
+    required this.question,
+    required this.options,
+    required this.answer,
+    required this.explanation,
+  });
 }
 
 Future<List<QuizQuestion>> generateQuiz(
@@ -36,6 +42,7 @@ Future<List<QuizQuestion>> generateQuiz(
             'aiSummary': aiSummary,
             'subject': subject,
             'difficulty': difficulty.name,
+            'type': 'mcq',
           }),
         )
         .timeout(const Duration(seconds: 30));
@@ -53,13 +60,22 @@ Future<List<QuizQuestion>> generateQuiz(
   final raw = (data is Map ? data['questions'] : null) as List? ?? const [];
   final valid = <QuizQuestion>[];
   for (final q in raw) {
-    if (q is Map &&
-        q['question'] is String &&
-        (q['answer'] == 'O' || q['answer'] == 'X') &&
-        q['explanation'] is String) {
+    if (q is! Map || q['question'] is! String || q['explanation'] is! String) continue;
+    final options = q['options'];
+    final idx = q['answerIndex'];
+    if (options is List && options.length >= 2 && options.every((o) => o is String) && idx is int && idx >= 0 && idx < options.length) {
       valid.add(QuizQuestion(
         question: q['question'] as String,
-        answer: q['answer'] as String,
+        options: options.cast<String>(),
+        answer: '$idx',
+        explanation: q['explanation'] as String,
+      ));
+    } else if (q['answer'] == 'O' || q['answer'] == 'X') {
+      // Older server deployment: still O/X. Show it as a two-choice question.
+      valid.add(QuizQuestion(
+        question: q['question'] as String,
+        options: const ['O (맞다)', 'X (틀리다)'],
+        answer: q['answer'] == 'O' ? '0' : '1',
         explanation: q['explanation'] as String,
       ));
     }

@@ -1,5 +1,5 @@
-// app/quiz.tsx — OX quiz: settings (difficulty + per-question timer),
-// loading, playing (countdown ring + O/X buttons), results with explanations.
+// 객관식 quiz: settings (difficulty + per-question timer), loading, playing
+// (question + 4 choices, optional countdown), results with explanations.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +12,7 @@ import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 
 class QuizArgs {
   final String noteText;
@@ -132,6 +133,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
         for (var i = 0; i < _questions.length; i++)
           QuizAttemptQuestion(
             question: _questions[i].question,
+            options: _questions[i].options,
             answer: _questions[i].answer,
             explanation: _questions[i].explanation,
             userAnswer: i < finalAnswers.length ? finalAnswers[i] : '',
@@ -142,8 +144,9 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
     ));
   }
 
-  void _advance(List<String> newAnswers) {
-    Future.delayed(const Duration(milliseconds: 600), () {
+  void _advance(List<String> newAnswers, {bool wasCorrect = true}) {
+    // Give a moment to see the right answer, longer when it was missed.
+    Future.delayed(Duration(milliseconds: wasCorrect ? 750 : 1400), () {
       if (!mounted) return;
       setState(() {
         _feedback = null;
@@ -167,7 +170,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
       _feedback = correct ? 'correct' : 'wrong';
       _answers = next;
     });
-    _advance(next);
+    _advance(next, wasCorrect: correct);
   }
 
   void _timeExpired() {
@@ -178,7 +181,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
       _feedback = 'wrong';
       _answers = next;
     });
-    _advance(next);
+    _advance(next, wasCorrect: false);
   }
 
   void _retake() {
@@ -468,7 +471,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
                       Text(
                         _difficulty == Difficulty.hard
                             ? '어려운 문제를 신중하게 만드는 중...'
-                            : '노트와 요약을 분석해서\nOX 문제 10개를 준비하는 중입니다',
+                            : '노트와 요약을 분석해서\n객관식 문제 10개를 준비하는 중입니다',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: rs(13), color: colors.textFaint, height: 20 / 13),
                       ),
@@ -487,37 +490,70 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
     final q = _questions[_idx];
     final progress = (_idx + 1) / _questions.length;
 
-    Widget answerBtn(String sym) {
-      final isAnswer = q.answer == sym;
-      Color bg = colors.surface;
-      Color border = Colors.transparent;
-      if (_feedback == 'correct' && isAnswer) {
-        bg = border = colors.primary;
-      } else if (_feedback == 'wrong') {
-        // RN highlights: O button primary if answer is X, danger if answer is O (and vice versa).
-        bg = border = isAnswer ? colors.danger : colors.primary;
+    // The choice the user tapped for this question (only while feedback shows).
+    final picked = _feedback != null && _answers.length > _idx ? _answers[_idx] : null;
+
+    Widget option(int i) {
+      final key = '$i';
+      final isAnswer = q.answer == key;
+      final isPicked = picked == key;
+      var bg = colors.surface;
+      var fg = colors.text;
+      var badgeBg = colors.primarySoft;
+      var badgeFg = colors.primary;
+      Widget? trailing;
+      if (_feedback != null && isAnswer) {
+        bg = colors.primary;
+        fg = badgeFg = colors.onPrimary;
+        badgeBg = colors.onPrimary.withValues(alpha: 0.18);
+        trailing = AppIcon('checkmark', size: rs(20), color: colors.onPrimary);
+      } else if (_feedback != null && isPicked) {
+        bg = colors.danger;
+        fg = badgeFg = Colors.white;
+        badgeBg = Colors.white.withValues(alpha: 0.2);
+        trailing = AppIcon('close', size: rs(20), color: Colors.white);
+      } else if (_feedback != null) {
+        fg = colors.textFaint;
       }
-      Color fg = sym == 'O' ? colors.primary : colors.danger;
-      if ((_feedback != null && isAnswer) || (_feedback == 'wrong' && !isAnswer)) fg = colors.onPrimary;
-      return Expanded(
-        child: Tap(
-          activeOpacity: 0.85,
-          onTap: _feedback == null ? () => _answer(sym) : null,
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(rs(28)),
-              border: Border.all(color: border, width: 3),
+      return FadeSlideIn(
+        key: ValueKey('$_idx-$i'),
+        index: i + 1,
+        offsetY: 14,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: rs(10)),
+          child: Tap(
+            activeOpacity: 0.85,
+            onTap: _feedback == null ? () => _answer(key) : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(14)),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(rs(18))),
+              child: Row(children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: rs(30),
+                  height: rs(30),
+                  decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Text('${i + 1}',
+                      style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: badgeFg)),
+                ),
+                SizedBox(width: rs(12)),
+                Expanded(
+                  child: Text(q.options[i],
+                      style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w600, color: fg, height: 1.4)),
+                ),
+                if (trailing != null) ...[SizedBox(width: rs(8)), trailing],
+              ]),
             ),
-            child: Text(sym, style: TextStyle(fontSize: rs(60), fontWeight: FontWeight.w900, color: fg)),
           ),
         ),
       );
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(20)),
+      padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _header(
           context,
@@ -530,61 +566,59 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
             height: rs(6),
             child: Stack(children: [
               Container(color: colors.surface),
-              FractionallySizedBox(widthFactor: progress, child: Container(color: colors.primary)),
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: progress),
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, __) => FractionallySizedBox(widthFactor: v, child: Container(color: colors.primary)),
+              ),
             ]),
           ),
         ),
         SizedBox(height: rs(16)),
-        AnimatedBuilder(
-          animation: _qAnim,
-          builder: (_, child) {
-            final t = Curves.easeOutCubic.transform(_qAnim.value);
-            return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 20 * (1 - t)), child: child));
-          },
-          child: Container(
-            constraints: BoxConstraints(minHeight: rs(160)),
-            padding: EdgeInsets.all(rs(24)),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(24))),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('문제 ${_idx + 1}', style: _label(rs, colors)),
-                SizedBox(height: rs(12)),
-                Text(q.question,
-                    style: TextStyle(fontSize: rs(22), fontWeight: FontWeight.w700, color: colors.text, height: 32 / 22)),
-              ],
-            ),
-          ),
-        ),
-        SizedBox(height: rs(16)),
         Expanded(
-          child: Center(
-            child: _timerOn
-                ? _CountdownRing(
-                    key: ValueKey(_idx),
-                    seconds: _timerSeconds,
-                    onExpire: _timeExpired,
-                    paused: _feedback != null,
-                  )
-                : Column(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: rs(48),
-                      height: rs(48),
-                      decoration: BoxDecoration(color: colors.primarySoft, shape: BoxShape.circle),
-                      alignment: Alignment.center,
-                      child: AppIcon('bulb-outline', size: rs(26), color: colors.primary),
-                    ),
-                    SizedBox(height: rs(10)),
-                    Text(_encouragements[_idx % _encouragements.length],
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: rs(14), color: colors.textMuted, fontWeight: FontWeight.w600)),
+          child: ListView(padding: EdgeInsets.zero, children: [
+            AnimatedBuilder(
+              animation: _qAnim,
+              builder: (_, child) {
+                final t = Curves.easeOutCubic.transform(_qAnim.value);
+                return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 20 * (1 - t)), child: child));
+              },
+              child: Container(
+                padding: EdgeInsets.all(rs(22)),
+                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(24))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text('문제 ${_idx + 1}', style: _label(rs, colors)),
+                    const Spacer(),
+                    if (_timerOn)
+                      _CountdownRing(
+                        key: ValueKey(_idx),
+                        seconds: _timerSeconds,
+                        onExpire: _timeExpired,
+                        paused: _feedback != null,
+                        size: rs(52),
+                      ),
                   ]),
-          ),
-        ),
-        SizedBox(
-          height: rs(130),
-          child: Row(children: [answerBtn('O'), SizedBox(width: rs(14)), answerBtn('X')]),
+                  SizedBox(height: rs(10)),
+                  Text(q.question,
+                      style: TextStyle(fontSize: rs(19), fontWeight: FontWeight.w700, color: colors.text, height: 1.5)),
+                ]),
+              ),
+            ),
+            SizedBox(height: rs(14)),
+            for (var i = 0; i < q.options.length; i++) option(i),
+            if (!_timerOn && _feedback == null)
+              Padding(
+                padding: EdgeInsets.only(top: rs(6)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  AppIcon('bulb-outline', size: rs(16), color: colors.textFaint),
+                  SizedBox(width: rs(6)),
+                  Text(_encouragements[_idx % _encouragements.length],
+                      style: TextStyle(fontSize: rs(13), color: colors.textFaint, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+          ]),
         ),
       ]),
     );
@@ -649,6 +683,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
           ReviewCard(
             index: i,
             question: _questions[i].question,
+            options: _questions[i].options,
             answer: _questions[i].answer,
             userAnswer: i < _answers.length ? _answers[i] : '',
             explanation: _questions[i].explanation,
@@ -727,6 +762,7 @@ class ScoreHeader extends StatelessWidget {
 class ReviewCard extends StatelessWidget {
   final int index;
   final String question;
+  final List<String> options; // empty for old O/X attempts
   final String answer;
   final String userAnswer;
   final String explanation;
@@ -735,6 +771,7 @@ class ReviewCard extends StatelessWidget {
     super.key,
     required this.index,
     required this.question,
+    this.options = const [],
     required this.answer,
     required this.userAnswer,
     required this.explanation,
@@ -766,18 +803,50 @@ class ReviewCard extends StatelessWidget {
             Text('${index + 1}. $question',
                 style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w700, color: colors.text, height: 20 / 14)),
             SizedBox(height: rs(8)),
-            Row(children: [
-              Text('정답:', style: small),
-              SizedBox(width: rs(8)),
-              Text(answer, style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: colors.primary)),
-              if (!correct) ...[
+            if (options.isEmpty)
+              // Old O/X attempt.
+              Row(children: [
+                Text('정답:', style: small),
                 SizedBox(width: rs(8)),
-                Text('· 내 답:', style: small),
-                SizedBox(width: rs(8)),
-                Text(userAnswer.isEmpty ? blankMark : userAnswer,
-                    style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: colors.danger)),
-              ],
-            ]),
+                Text(answer, style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: colors.primary)),
+                if (!correct) ...[
+                  SizedBox(width: rs(8)),
+                  Text('· 내 답:', style: small),
+                  SizedBox(width: rs(8)),
+                  Text(userAnswer.isEmpty ? blankMark : userAnswer,
+                      style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: colors.danger)),
+                ],
+              ])
+            else
+              for (var o = 0; o < options.length; o++)
+                Builder(builder: (_) {
+                  final isAnswer = answer == '$o';
+                  final isMine = userAnswer == '$o';
+                  final color = isAnswer
+                      ? colors.primary
+                      : isMine
+                          ? colors.danger
+                          : colors.textMuted;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: rs(4)),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${o + 1}.', style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: color)),
+                      SizedBox(width: rs(6)),
+                      Expanded(
+                        child: Text(options[o],
+                            style: TextStyle(
+                                fontSize: rs(12),
+                                height: 1.4,
+                                color: color,
+                                fontWeight: isAnswer || isMine ? FontWeight.w700 : FontWeight.w500)),
+                      ),
+                      if (isAnswer) Text(' 정답', style: TextStyle(fontSize: rs(11), fontWeight: FontWeight.w800, color: colors.primary)),
+                      if (isMine && !isAnswer) Text(' 내 답', style: TextStyle(fontSize: rs(11), fontWeight: FontWeight.w800, color: colors.danger)),
+                    ]),
+                  );
+                }),
+            if (options.isNotEmpty && userAnswer.isEmpty)
+              Text('시간 초과로 답하지 못했어요', style: TextStyle(fontSize: rs(11), color: colors.danger, fontWeight: FontWeight.w600)),
             SizedBox(height: rs(10)),
             Text(explanation, style: TextStyle(fontSize: rs(12), color: colors.textMuted, height: 18 / 12)),
           ]),
@@ -791,7 +860,8 @@ class _CountdownRing extends StatefulWidget {
   final int seconds;
   final VoidCallback onExpire;
   final bool paused;
-  const _CountdownRing({super.key, required this.seconds, required this.onExpire, required this.paused});
+  final double? size;
+  const _CountdownRing({super.key, required this.seconds, required this.onExpire, required this.paused, this.size});
   @override
   State<_CountdownRing> createState() => _CountdownRingState();
 }
@@ -828,8 +898,9 @@ class _CountdownRingState extends State<_CountdownRing> with SingleTickerProvide
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
     final colors = context.colors;
-    final size = rs(200);
-    final stroke = rs(12);
+    final size = widget.size ?? rs(200);
+    final scale = size / rs(200);
+    final stroke = rs(12) * scale.clamp(0.45, 1.0);
     return AnimatedBuilder(
       animation: _c,
       builder: (_, __) {
@@ -848,11 +919,14 @@ class _CountdownRingState extends State<_CountdownRing> with SingleTickerProvide
             child: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('$remaining',
-                    style: TextStyle(fontSize: rs(40), fontWeight: FontWeight.w800, color: colors.text, height: 42 / 40)),
-                SizedBox(height: rs(2)),
-                Text('초',
                     style: TextStyle(
-                        fontSize: rs(18), color: colors.textFaint, fontWeight: FontWeight.w600, letterSpacing: 0.6)),
+                        fontSize: rs(40) * scale.clamp(0.4, 1.0), fontWeight: FontWeight.w800, color: colors.text, height: 1.05)),
+                if (scale > 0.6) ...[
+                  SizedBox(height: rs(2)),
+                  Text('초',
+                      style: TextStyle(
+                          fontSize: rs(18), color: colors.textFaint, fontWeight: FontWeight.w600, letterSpacing: 0.6)),
+                ],
               ]),
             ),
           ),

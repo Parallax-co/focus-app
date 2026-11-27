@@ -700,7 +700,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                             ),
                             SizedBox(height: rs(6)),
                             Text(
-                              '기록에서 세션을 열어 OX 퀴즈를 풀어보세요',
+                              '기록에서 세션을 열어 객관식 퀴즈를 풀어보세요',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: rs(11),

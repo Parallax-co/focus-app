@@ -1,6 +1,6 @@
 // app/history.tsx — totals strip, search, sessions grouped by day, and a
 // detail sheet (photos, editable note → regenerated AI summary, quiz history,
-// start OX quiz, delete).
+// start a 객관식 quiz, delete).
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -1038,7 +1038,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                         AppIcon('help-circle-outline', size: rs(18), color: on),
                         SizedBox(width: rs(8)),
                         Text(
-                          'OX 퀴즈 풀기',
+                          '객관식 퀴즈 풀기',
                           style: TextStyle(
                             fontSize: rs(15),
                             color: on,
@@ -1214,6 +1214,7 @@ class _AttemptReview extends StatelessWidget {
                   ReviewCard(
                     index: i,
                     question: a.questions[i].question,
+                    options: a.questions[i].options,
                     answer: a.questions[i].answer,
                     userAnswer: a.questions[i].userAnswer,
                     explanation: a.questions[i].explanation,

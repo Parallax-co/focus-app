@@ -65,11 +65,13 @@ int _asInt(dynamic v) {
 
 class QuizAttemptQuestion {
   final String question;
-  final String answer; // "O" | "X"
+  final List<String> options; // empty for old O/X attempts
+  final String answer; // option index ("0".."3"), or "O"/"X" for old attempts
   final String explanation;
-  final String userAnswer; // "O" | "X" | ""
+  final String userAnswer; // same format as [answer]; "" = no answer
   const QuizAttemptQuestion({
     required this.question,
+    this.options = const [],
     required this.answer,
     required this.explanation,
     required this.userAnswer,
@@ -77,6 +79,7 @@ class QuizAttemptQuestion {
 
   Map<String, dynamic> toMap() => {
         'question': question,
+        if (options.isNotEmpty) 'options': options,
         'answer': answer,
         'explanation': explanation,
         'userAnswer': userAnswer,
@@ -84,6 +87,7 @@ class QuizAttemptQuestion {
 
   factory QuizAttemptQuestion.fromMap(Map<String, dynamic> d) => QuizAttemptQuestion(
         question: d['question'] as String? ?? '',
+        options: (d['options'] as List?)?.whereType<String>().toList() ?? const [],
         answer: d['answer'] as String? ?? '',
         explanation: d['explanation'] as String? ?? '',
         userAnswer: d['userAnswer'] as String? ?? '',
