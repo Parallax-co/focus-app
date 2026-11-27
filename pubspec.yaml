@@ -43,7 +43,6 @@ dependencies:
   http: ^1.6.0
   image_picker: ^1.2.4
   camera: ^0.12.2
-  flutter_svg: ^2.5.0
   audioplayers: ^6.8.1
   vibration: ^3.2.1
   image: ^4.13.1
