@@ -23,7 +23,7 @@ Future<String> fetchAiSummary(String noteText, List<String> photoDataUrls) async
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'noteText': noteText, 'images': photoDataUrls}),
         )
-        .timeout(Duration(seconds: hasPhotos ? 60 : 45));
+        .timeout(const Duration(seconds: 65)); // server allows up to 60s
   } on TimeoutException {
     throw Exception('AI 요약 시간이 너무 오래 걸려 중단했어요. 다시 시도해주세요.');
   }

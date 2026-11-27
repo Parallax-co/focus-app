@@ -45,7 +45,7 @@ Future<List<QuizQuestion>> generateQuiz(
             'type': 'mcq',
           }),
         )
-        .timeout(const Duration(seconds: 30));
+        .timeout(const Duration(seconds: 65)); // server allows up to 60s
   } on TimeoutException {
     throw Exception('퀴즈 생성 시간이 너무 오래 걸렸어요. 다시 시도해주세요.');
   }
