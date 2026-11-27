@@ -310,7 +310,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                     child: CustomPaint(
                       painter: RingPainter(
                         progress: progress,
-                        track: const Color(0xFF2B3123),
+                        track: colors.primary.withValues(alpha: 0.18),
                         color: colors.primary,
                         strokeWidth: stroke,
                         radius: radius,
@@ -453,7 +453,7 @@ class _DndNudgeState extends State<_DndNudge> with SingleTickerProviderStateMixi
         padding: EdgeInsets.all(rs(14)),
         decoration: BoxDecoration(
           color: colors.primarySoft,
-          border: Border.all(color: const Color.fromRGBO(135, 152, 106, 0.28)),
+          border: Border.all(color: colors.primary.withValues(alpha: 0.28)),
           borderRadius: BorderRadius.circular(rs(20)),
         ),
         child: Row(children: [

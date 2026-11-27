@@ -315,7 +315,7 @@ class _SaveToast extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.symmetric(vertical: rs(14), horizontal: rs(18)),
             decoration: BoxDecoration(
-              color: const Color(0xFF2E2A22),
+              color: const Color(0xFF1B2333),
               borderRadius: BorderRadius.circular(rs(20)),
               boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
             ),

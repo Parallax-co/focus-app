@@ -40,7 +40,7 @@ class ThemePalette {
   });
 }
 
-enum ThemeKey { olive, sage, slate, clay, plum, amber, forest, charcoal }
+enum ThemeKey { blue, olive, sage, slate, clay, plum, amber, forest, charcoal }
 
 enum ThemeModePref { light, dark, system }
 
@@ -67,6 +67,47 @@ const _dangerD = Color(0xFFE07672);
 const _warningD = Color(0xFFE0B765);
 const _softBorderL = Color.fromRGBO(0, 0, 0, 0.06);
 const _softBorderD = Color.fromRGBO(255, 255, 255, 0.06);
+
+final blue = ThemeMeta(
+  key: ThemeKey.blue,
+  label: '블루',
+  light: ThemePalette(
+    bg: _c(0xF3F7FD),
+    surface: _c(0xE8F0FB),
+    surfaceAlt: _c(0xDCE7F7),
+    surfaceDark: _c(0x0A1430),
+    primary: _c(0x2F6FEB),
+    primaryDark: _c(0x1E54C4),
+    primarySoft: _rgba(47, 111, 235, 0.12),
+    onPrimary: _c(0xFFFFFF),
+    text: _c(0x0F1B33),
+    textMuted: _c(0x55657F),
+    textFaint: _c(0x93A1B8),
+    border: _c(0xD9E3F2),
+    borderSoft: _softBorderL,
+    danger: _dangerL,
+    warning: _warningL,
+    heat: [_c(0xE8F0FB), _c(0xC2D6FA), _c(0x8FB3F5), _c(0x2F6FEB), _c(0x1E54C4), _c(0x123A8C)],
+  ),
+  dark: ThemePalette(
+    bg: _c(0x0E1422),
+    surface: _c(0x182033),
+    surfaceAlt: _c(0x222C42),
+    surfaceDark: _c(0x070B16),
+    primary: _c(0x5B8EF5),
+    primaryDark: _c(0x4A7BE0),
+    primarySoft: _rgba(91, 142, 245, 0.18),
+    onPrimary: _c(0xF2F6FF),
+    text: _c(0xE6ECF7),
+    textMuted: _c(0x98A6BE),
+    textFaint: _c(0x59667D),
+    border: _c(0x2A3449),
+    borderSoft: _softBorderD,
+    danger: _dangerD,
+    warning: _warningD,
+    heat: [_c(0x182033), _c(0x1F3157), _c(0x2C4A85), _c(0x4A7BE0), _c(0x7FA6F7), _c(0xB3CBFB)],
+  ),
+);
 
 final olive = ThemeMeta(
   key: ThemeKey.olive,
@@ -397,6 +438,7 @@ final charcoal = ThemeMeta(
 );
 
 final Map<ThemeKey, ThemeMeta> themes = {
+  ThemeKey.blue: blue,
   ThemeKey.olive: olive,
   ThemeKey.sage: sage,
   ThemeKey.slate: slate,
@@ -409,6 +451,7 @@ final Map<ThemeKey, ThemeMeta> themes = {
 
 // Ordered list for the picker.
 const List<ThemeKey> themeOrder = [
+  ThemeKey.blue,
   ThemeKey.olive,
   ThemeKey.sage,
   ThemeKey.forest,
@@ -419,11 +462,11 @@ const List<ThemeKey> themeOrder = [
   ThemeKey.charcoal,
 ];
 
-const ThemeKey defaultThemeKey = ThemeKey.olive;
+const ThemeKey defaultThemeKey = ThemeKey.blue;
 const ThemeModePref defaultThemeMode = ThemeModePref.light;
 
 /// Wordmark/light-on-dark text colour used on the focus + splash screens.
-const Color wordmarkColor = Color(0xFFE0D8C4);
+const Color wordmarkColor = Color(0xFFE6EDFA);
 
-/// Text colour on primary buttons at reduced opacity (RN: rgba(244,241,234,x)).
-Color onPrimaryAlpha(double a) => Color.fromRGBO(244, 241, 234, a);
+/// Text colour on primary buttons at reduced opacity.
+Color onPrimaryAlpha(double a) => Color.fromRGBO(255, 255, 255, a);
