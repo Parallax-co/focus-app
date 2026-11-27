@@ -1,0 +1,743 @@
+// app/history.tsx — totals strip, search, sessions grouped by day, and a
+// detail sheet (photos, editable note → regenerated AI summary, quiz history,
+// start OX quiz, delete).
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../router.dart';
+import '../services/ai_summary.dart';
+import '../services/storage.dart';
+import '../theme/themes.dart';
+import '../utils/format.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/common.dart';
+import 'quiz_screen.dart';
+
+List<(String, List<Session>)> _group(List<Session> sessions) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final yesterday = DateTime(now.year, now.month, now.day - 1);
+  final map = <String, List<Session>>{};
+  for (final s in sessions) {
+    final d = s.start;
+    final day = DateTime(d.year, d.month, d.day);
+    final label = day == today
+        ? '오늘'
+        : day == yesterday
+            ? '어제'
+            : formatKDate(d);
+    map.putIfAbsent(label, () => []).add(s);
+  }
+  return map.entries.map((e) => (e.key, e.value)).toList();
+}
+
+class HistoryScreen extends StatefulWidget {
+  const HistoryScreen({super.key});
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
+  List<Session> _sessions = [];
+  final _search = TextEditingController();
+
+  @override
+  String get focusPath => '/history';
+
+  @override
+  void onRouteFocused() => _load();
+
+  Future<void> _load() async {
+    final s = await getSessions();
+    if (mounted) setState(() => _sessions = s);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(Session s) async {
+    await showAppSheet(
+      context,
+      maxHeightFactor: 0.82,
+      barrier: const Color.fromRGBO(0, 0, 0, 0.45),
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+      handleWidth: 38,
+      handleGap: 18,
+      builder: (_) => _DetailSheet(
+        session: s,
+        onChanged: _load,
+      ),
+    );
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    final q = _search.text.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? _sessions
+        : _sessions
+            .where((s) =>
+                (s.subject ?? '').toLowerCase().contains(q) || (s.noteText ?? '').toLowerCase().contains(q))
+            .toList();
+    final groups = _group(filtered);
+    final totalMs = _sessions.fold<int>(0, (a, s) => a + s.durationMs);
+
+    Widget stripItem(String label, String value) => Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: rs(16)),
+            child: Column(children: [
+              Text(label,
+                  style: TextStyle(
+                      fontSize: rs(10), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+              SizedBox(height: rs(4)),
+              Text(value,
+                  style: TextStyle(fontSize: rs(18).clamp(0, 24), fontWeight: FontWeight.w800, color: colors.text)),
+            ]),
+          ),
+        );
+
+    return Scaffold(
+      backgroundColor: colors.bg,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(48)),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            SizedBox(height: rs(20)),
+            Text('학습 기록',
+                style: TextStyle(fontSize: rs(26).clamp(0, 32), fontWeight: FontWeight.w800, color: colors.text)),
+            SizedBox(height: rs(2)),
+            Text('그동안 쌓아온 집중의 시간들', style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
+            SizedBox(height: rs(20)),
+            Container(
+              decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+              child: IntrinsicHeight(
+                child: Row(children: [
+                  stripItem('총 세션', '${_sessions.length}회'),
+                  Container(width: 1, margin: EdgeInsets.symmetric(vertical: rs(12)), color: colors.border),
+                  stripItem('총 집중 시간', formatMs(totalMs)),
+                ]),
+              ),
+            ),
+            SizedBox(height: rs(20)),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(2)),
+              decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(16))),
+              child: Row(children: [
+                AppIcon('search-outline', size: rs(16), color: colors.textFaint),
+                SizedBox(width: rs(8)),
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    style: TextStyle(fontSize: rs(13), color: colors.text),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      hintText: '과목 또는 노트 내용 검색',
+                      hintStyle: TextStyle(color: colors.textFaint),
+                    ),
+                  ),
+                ),
+                if (_search.text.isNotEmpty)
+                  Tap(
+                    onTap: _search.clear,
+                    child: AppIcon('close-circle', size: rs(16), color: colors.textFaint),
+                  ),
+              ]),
+            ),
+            SizedBox(height: rs(20)),
+            if (groups.isEmpty)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: rs(64)),
+                child: Column(children: [
+                  AppIcon('calendar-outline', size: rs(32), color: colors.textFaint),
+                  SizedBox(height: rs(12)),
+                  Text(q.isNotEmpty ? '검색 결과가 없습니다.' : '아직 기록된 세션이 없습니다.',
+                      style: TextStyle(fontSize: rs(14), color: colors.textFaint)),
+                ]),
+              )
+            else
+              for (final g in groups) ...[
+                Padding(
+                  padding: EdgeInsets.only(top: rs(4), bottom: rs(10)),
+                  child: Text(g.$1,
+                      style: TextStyle(
+                          fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                ),
+                Container(
+                  margin: EdgeInsets.only(bottom: rs(16)),
+                  padding: EdgeInsets.symmetric(horizontal: rs(16)),
+                  decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+                  child: Column(children: [
+                    for (var i = 0; i < g.$2.length; i++)
+                      _SessionRow(session: g.$2[i], isLast: i == g.$2.length - 1, onTap: () => _open(g.$2[i])),
+                  ]),
+                ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SessionRow extends StatelessWidget {
+  final Session session;
+  final bool isLast;
+  final VoidCallback onTap;
+  const _SessionRow({required this.session, required this.isLast, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    final s = session;
+    final note = s.noteText?.trim() ?? '';
+    return Tap(
+      activeOpacity: 0.75,
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: rs(14)),
+        decoration: BoxDecoration(border: isLast ? null : Border(bottom: BorderSide(color: colors.border))),
+        child: Row(children: [
+          Container(
+            width: 3,
+            height: 42,
+            decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(3))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text((s.subject?.isNotEmpty ?? false) ? s.subject! : '공부 세션',
+                      style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w700, color: colors.text)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
+                  decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(8))),
+                  child: Text(formatMs(s.durationMs),
+                      style: TextStyle(fontSize: rs(11), color: colors.primary, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+              const SizedBox(height: 5),
+              Row(children: [
+                AppIcon('time-outline', size: rs(11), color: colors.textFaint),
+                const SizedBox(width: 4),
+                Text(formatClock(s.start), style: TextStyle(fontSize: rs(12), color: colors.textFaint)),
+                if (s.allPhotos.isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  AppIcon('image-outline', size: rs(11), color: colors.primary),
+                ],
+              ]),
+              if (note.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(s.noteText!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: rs(12), color: colors.textMuted, height: 18 / 12)),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 12),
+          AppIcon('chevron-forward', size: rs(14), color: colors.border),
+        ]),
+      ),
+    );
+  }
+}
+
+// ─── Detail sheet ─────────────────────────────────────────────────────────
+
+class _DetailSheet extends StatefulWidget {
+  final Session session;
+  final Future<void> Function() onChanged;
+  const _DetailSheet({required this.session, required this.onChanged});
+  @override
+  State<_DetailSheet> createState() => _DetailSheetState();
+}
+
+class _DetailSheetState extends State<_DetailSheet> {
+  late Session _s = widget.session;
+  List<QuizAttempt> _attempts = [];
+  bool _editing = false;
+  late final _edit = TextEditingController(text: _s.noteText ?? '');
+  bool _savingNote = false;
+  bool _regenerating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    getQuizAttempts().then((all) {
+      if (mounted) setState(() => _attempts = all.where((a) => a.sessionId == _s.id).toList());
+    });
+  }
+
+  @override
+  void dispose() {
+    _edit.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reloadSelf() async {
+    await widget.onChanged();
+    final all = await getSessions();
+    final updated = all.where((x) => x.id == _s.id);
+    if (updated.isNotEmpty && mounted) setState(() => _s = updated.first);
+  }
+
+  void _startQuiz() {
+    if ((_s.noteText?.trim() ?? '').isEmpty && (_s.aiSummary?.trim() ?? '').isEmpty) {
+      showAlert(context, '퀴즈를 만들 수 없어요', '노트나 AI 요약이 있어야 퀴즈를 만들 수 있습니다.');
+      return;
+    }
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    Future.delayed(const Duration(milliseconds: 250), () {
+      router.push('/quiz',
+          extra: QuizArgs(
+            noteText: _s.noteText ?? '',
+            aiSummary: _s.aiSummary ?? '',
+            subject: _s.subject ?? '기타',
+            sessionId: _s.id,
+          ));
+    });
+  }
+
+  Future<void> _saveNote() async {
+    setState(() => _savingNote = true);
+    final photos = _s.allPhotos;
+    final text = _edit.text;
+    try {
+      await saveSession(
+        id: _s.id,
+        startTime: _s.startTime,
+        durationMs: _s.durationMs,
+        subject: _s.subject,
+        noteText: text,
+        aiSummary: _s.aiSummary,
+        photoUris: photos,
+      );
+      setState(() => _editing = false);
+      await _reloadSelf();
+    } catch (e) {
+      if (mounted) showAlert(context, '오류', '노트를 저장하지 못했습니다.');
+      if (mounted) setState(() => _savingNote = false);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _savingNote = false;
+      _regenerating = true;
+    });
+    try {
+      final summary = await fetchAiSummary(text, photos);
+      await saveSession(
+        id: _s.id,
+        startTime: _s.startTime,
+        durationMs: _s.durationMs,
+        subject: _s.subject,
+        noteText: text,
+        aiSummary: summary,
+        photoUris: photos,
+      );
+      await _reloadSelf();
+    } catch (e) {
+      if (mounted) showAlert(context, '알림', '노트는 저장됐지만 AI 요약 생성에 실패했습니다.');
+    } finally {
+      if (mounted) setState(() => _regenerating = false);
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final ok = await showCardDialog<bool>(
+      context,
+      maxWidth: 320,
+      background: context.colors.surface,
+      builder: (ctx) {
+        final colors = ctx.colors;
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 56,
+            height: 56,
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: const BoxDecoration(color: Color.fromRGBO(255, 107, 107, 0.12), shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: AppIcon('trash-outline', size: 24, color: colors.danger),
+          ),
+          Text('세션 삭제', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: colors.text)),
+          const SizedBox(height: 8),
+          Text('이 학습 기록을 삭제하시겠어요?',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: colors.textMuted, height: 20 / 14)),
+          const SizedBox(height: 24),
+          Row(children: [
+            Expanded(
+              child: DialogButton(
+                label: '취소',
+                onTap: () => Navigator.of(ctx).pop(false),
+                background: colors.surfaceAlt,
+                foreground: colors.textMuted,
+                weight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DialogButton(
+                label: '삭제',
+                onTap: () => Navigator.of(ctx).pop(true),
+                background: colors.danger,
+                foreground: Colors.white,
+                weight: FontWeight.w600,
+              ),
+            ),
+          ]),
+        ]);
+      },
+    );
+    if (ok == true && mounted) {
+      await deleteSession(_s.id);
+      await widget.onChanged();
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  void _openAttempt(QuizAttempt a) {
+    showAppSheet(
+      context,
+      maxHeightFactor: 0.88,
+      barrier: const Color.fromRGBO(0, 0, 0, 0.45),
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 36),
+      handleWidth: 38,
+      handleGap: 18,
+      builder: (ctx) => _AttemptReview(attempt: a),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    final width = MediaQuery.sizeOf(context).width;
+    final photos = _s.allPhotos;
+    final tile = ((width - 22 * 2 - rs(8) * 2) / 3).floorToDouble() - 1;
+    final label = TextStyle(fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700);
+    final bestPct = _attempts.isEmpty ? 0 : _attempts.map((a) => a.percentage).reduce((a, b) => a > b ? a : b);
+
+    Widget contentCard(Widget child) => Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(rs(16)),
+          decoration: BoxDecoration(color: colors.surfaceAlt, borderRadius: BorderRadius.circular(rs(18))),
+          child: child,
+        );
+
+    Widget actionBtn(String icon, String text, Color fg, Color bg, VoidCallback onTap) => Tap(
+          activeOpacity: 0.85,
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(vertical: rs(15)),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(rs(16))),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AppIcon(icon, size: rs(18), color: fg),
+              const SizedBox(width: 8),
+              Text(text, style: TextStyle(fontSize: rs(14), color: fg, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((_s.subject?.isNotEmpty ?? false) ? _s.subject! : '공부 세션',
+                style: TextStyle(fontSize: rs(18), fontWeight: FontWeight.w800, color: colors.text)),
+            const SizedBox(height: 3),
+            Text('${formatKDate(_s.start)} · ${formatClock(_s.start)}',
+                style: TextStyle(fontSize: rs(12), color: colors.textFaint)),
+          ]),
+        ),
+        Tap(
+          onTap: () => Navigator.of(context).pop(),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(10)),
+            alignment: Alignment.center,
+            child: AppIcon('close', size: rs(18), color: colors.textMuted),
+          ),
+        ),
+      ]),
+      SizedBox(height: rs(18)),
+      Container(
+        padding: EdgeInsets.all(rs(14)),
+        decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(18)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIcon('time-outline', size: rs(18), color: colors.primary),
+          const SizedBox(height: 5),
+          Text('집중 시간', style: label),
+          const SizedBox(height: 5),
+          Text(formatMs(_s.durationMs),
+              style: TextStyle(fontSize: rs(18), fontWeight: FontWeight.w800, color: colors.text)),
+        ]),
+      ),
+      SizedBox(height: rs(20)),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: rs(20) + rs(36)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (photos.isNotEmpty) ...[
+              Text('첨부 사진 (${photos.length})', style: label),
+              const SizedBox(height: 8),
+              Wrap(spacing: rs(8), runSpacing: rs(8), children: [
+                for (final uri in photos)
+                  GestureDetector(
+                    onTap: () => showPhotoPreview(context, uri),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(rs(12)),
+                      child: Container(
+                        width: tile,
+                        height: tile,
+                        color: colors.surfaceAlt,
+                        child: PhotoImage(uri),
+                      ),
+                    ),
+                  ),
+              ]),
+              SizedBox(height: rs(18)),
+            ],
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('작성한 노트', style: label),
+              if (!_editing)
+                Tap(
+                  onTap: () => setState(() {
+                    _edit.text = _s.noteText ?? '';
+                    _editing = true;
+                  }),
+                  child: AppIcon('create-outline', size: rs(15), color: colors.primary),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            if (_editing)
+              contentCard(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: rs(100)),
+                  child: TextField(
+                    controller: _edit,
+                    maxLines: null,
+                    autofocus: true,
+                    style: TextStyle(fontSize: rs(14), height: 24 / 14, color: colors.text),
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                      hintText: '노트를 입력하세요',
+                      hintStyle: TextStyle(color: colors.textFaint),
+                    ),
+                  ),
+                ),
+                SizedBox(height: rs(12)),
+                Row(children: [
+                  Expanded(
+                    child: Tap(
+                      onTap: () => setState(() => _editing = false),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(vertical: rs(11)),
+                        alignment: Alignment.center,
+                        decoration:
+                            BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(12))),
+                        child: Text('취소',
+                            style: TextStyle(color: colors.textMuted, fontWeight: FontWeight.w700, fontSize: rs(13))),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: rs(8)),
+                  Expanded(
+                    child: Opacity(
+                      opacity: _savingNote ? 0.6 : 1,
+                      child: Tap(
+                        onTap: _savingNote ? null : _saveNote,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(vertical: rs(11)),
+                          alignment: Alignment.center,
+                          decoration:
+                              BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(12))),
+                          child: Text(_savingNote ? '저장 중...' : '저장',
+                              style:
+                                  TextStyle(color: colors.onPrimary, fontWeight: FontWeight.w700, fontSize: rs(13))),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              ]))
+            else
+              Tap(
+                activeOpacity: 0.7,
+                onTap: () => setState(() {
+                  _edit.text = _s.noteText ?? '';
+                  _editing = true;
+                }),
+                child: contentCard(Text(
+                  (_s.noteText?.trim().isNotEmpty ?? false) ? _s.noteText! : '작성된 노트가 없습니다.',
+                  style: TextStyle(fontSize: rs(14), height: 24 / 14, color: colors.text),
+                )),
+              ),
+            SizedBox(height: rs(18)),
+            Text('AI 요약', style: label),
+            const SizedBox(height: 8),
+            contentCard(_regenerating
+                ? Row(children: [
+                    SizedBox(
+                        width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary)),
+                    SizedBox(width: rs(8)),
+                    Text('AI 요약을 다시 만드는 중...', style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
+                  ])
+                : SelectableText(
+                    (_s.aiSummary?.trim().isNotEmpty ?? false) ? _s.aiSummary! : 'AI 요약이 없습니다.',
+                    style: TextStyle(fontSize: rs(14), height: 24 / 14, color: colors.text),
+                  )),
+            if (_attempts.isNotEmpty) ...[
+              SizedBox(height: rs(18)),
+              Text('퀴즈 기록 (${_attempts.length}회)', style: label),
+              const SizedBox(height: 8),
+              for (final a in _attempts) _attemptRow(rs, colors, a, bestPct),
+            ],
+            SizedBox(height: rs(22)),
+            actionBtn('help-circle-outline', 'OX 퀴즈 풀기', colors.primary, colors.primarySoft, _startQuiz),
+            SizedBox(height: rs(10)),
+            actionBtn('trash-outline', '기록 삭제', colors.danger, const Color.fromRGBO(255, 107, 107, 0.08),
+                _confirmDelete),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _attemptRow(Rs rs, ThemePalette colors, QuizAttempt a, int bestPct) {
+    final d = DateTime.fromMillisecondsSinceEpoch(a.takenAt);
+    final dateStr = '${d.month}/${d.day} ${two(d.hour)}:${two(d.minute)}';
+    final isBest = a.percentage == bestPct;
+    return Tap(
+      activeOpacity: 0.75,
+      onTap: () => _openAttempt(a),
+      child: Container(
+        margin: EdgeInsets.only(bottom: rs(8)),
+        padding: EdgeInsets.symmetric(vertical: rs(12), horizontal: rs(14)),
+        decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(14))),
+        child: Row(children: [
+          Container(
+            width: rs(40),
+            height: rs(40),
+            decoration: BoxDecoration(
+              color: a.percentage >= 80
+                  ? colors.primary
+                  : a.percentage >= 50
+                      ? colors.primarySoft
+                      : colors.surfaceAlt,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text('${a.percentage}%',
+                style: TextStyle(
+                    fontSize: rs(13),
+                    fontWeight: FontWeight.w800,
+                    color: a.percentage >= 80 ? colors.onPrimary : colors.primary)),
+          ),
+          SizedBox(width: rs(12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('${a.score}/${a.total}',
+                    style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: colors.text)),
+                if (isBest && _attempts.length > 1) ...[
+                  SizedBox(width: rs(6)),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: rs(6), vertical: rs(2)),
+                    decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(6))),
+                    child: Text('BEST',
+                        style: TextStyle(fontSize: rs(9), fontWeight: FontWeight.w800, color: colors.primary)),
+                  ),
+                ],
+              ]),
+              SizedBox(height: rs(2)),
+              Text(dateStr, style: TextStyle(fontSize: rs(11), color: colors.textFaint)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _AttemptReview extends StatelessWidget {
+  final QuizAttempt attempt;
+  const _AttemptReview({required this.attempt});
+
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    final a = attempt;
+    final d = DateTime.fromMillisecondsSinceEpoch(a.takenAt);
+    final taken =
+        '${d.year}. ${d.month}. ${d.day}. ${d.hour < 12 ? '오전' : '오후'} ${d.hour % 12 == 0 ? 12 : d.hour % 12}:${two(d.minute)}:${two(d.second)}';
+    return Stack(children: [
+      SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: rs(20)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ScoreHeader(score: a.score, total: a.total, percentage: a.percentage, subtitle: taken),
+          SizedBox(height: rs(20)),
+          if (a.questions.isNotEmpty) ...[
+            Text('문제 해설',
+                style: TextStyle(fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700)),
+            SizedBox(height: rs(12)),
+            for (var i = 0; i < a.questions.length; i++)
+              ReviewCard(
+                index: i,
+                question: a.questions[i].question,
+                answer: a.questions[i].answer,
+                userAnswer: a.questions[i].userAnswer,
+                explanation: a.questions[i].explanation,
+                blankMark: '-',
+              ),
+          ] else
+            Container(
+              padding: EdgeInsets.all(rs(20)),
+              decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+              child: Column(children: [
+                AppIcon('information-circle-outline', size: rs(24), color: colors.textFaint),
+                SizedBox(height: rs(8)),
+                Text('이 퀴즈는 옛 버전에서 만들어져\n문제 내역이 저장되어 있지 않아요',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: rs(13), color: colors.textFaint, height: 20 / 13)),
+              ]),
+            ),
+        ]),
+      ),
+      Positioned(
+        top: 0,
+        right: 0,
+        child: Tap(
+          onTap: () => Navigator.of(context).pop(),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(10)),
+            alignment: Alignment.center,
+            child: AppIcon('close', size: rs(18), color: colors.textMuted),
+          ),
+        ),
+      ),
+    ]);
+  }
+}

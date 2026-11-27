@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "309449070629",
+    "project_id": "monotask-e0e25",
+    "storage_bucket": "monotask-e0e25.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:309449070629:android:64b66187f4225d6c7007cc",
+        "android_client_info": {
+          "package_name": "com.youcantguardme.focusapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWG7OGEJ5PCAPNZgHE38NRiK5gbzSCqeQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
