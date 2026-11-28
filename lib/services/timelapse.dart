@@ -16,12 +16,14 @@
 // was closed carries on where it left off.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gal/gal.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,17 +35,34 @@ const _startIntervalMs = 1000;
 const closeBetweenShotsMs = 8000;
 const frameW = 576; // both multiples of 16 for the H.264 encoder
 const frameH = 1024;
-const _prefKey = 'monotask_timelapse_enabled_v1';
+const _maskKey = 'monotask_timelapse_face_mask_v1';
 const _channel = MethodChannel('monotask/timelapse');
 
 /// Web has no encoder (and no reliable camera), so the feature is hidden.
 bool get timelapseSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-Future<bool> timelapsePreferred() async =>
-    (await SharedPreferences.getInstance()).getBool(_prefKey) ?? false;
+/// The camera always records a focus session; the only choice is whether
+/// (and how) the face is hidden in the clip.
+enum FaceMask { none, orbi, blur }
 
-Future<void> setTimelapsePreferred(bool v) async =>
-    (await SharedPreferences.getInstance()).setBool(_prefKey, v);
+extension FaceMaskLabel on FaceMask {
+  String get label => switch (this) {
+        FaceMask.none => '가리지 않기',
+        FaceMask.orbi => 'Orbi 마스크',
+        FaceMask.blur => '모자이크',
+      };
+}
+
+FaceMask faceMaskFromName(String? n) =>
+    FaceMask.values.firstWhere((m) => m.name == n, orElse: () => FaceMask.none);
+
+Future<FaceMask> faceMaskPreferred() async =>
+    faceMaskFromName((await SharedPreferences.getInstance()).getString(_maskKey));
+
+Future<void> setFaceMaskPreferred(FaceMask m) async =>
+    (await SharedPreferences.getInstance()).setString(_maskKey, m.name);
+
+const orbiMaskAsset = 'assets/orbi/orbi_happy.png';
 
 Future<Directory> _root() async {
   final docs = await getApplicationDocumentsDirectory();
@@ -108,7 +127,36 @@ class _FrameJob {
   final String dst;
   final String stamp;
   final bool mirror;
-  const _FrameJob(this.src, this.dst, this.stamp, this.mirror);
+  final FaceMask mask;
+  final List<Rect> faces; // in the upright (EXIF-applied) photo's pixels
+  final Uint8List? orbi;
+  const _FrameJob(this.src, this.dst, this.stamp, this.mirror,
+      {this.mask = FaceMask.none, this.faces = const [], this.orbi});
+}
+
+/// Covers each face: Orbi's head drawn over it, or a coarse mosaic.
+void _maskFaces(img.Image im, _FrameJob job) {
+  if (job.mask == FaceMask.none || job.faces.isEmpty) return;
+  final orbi = job.mask == FaceMask.orbi && job.orbi != null ? img.decodePng(job.orbi!) : null;
+  for (final f in job.faces) {
+    if (job.mask == FaceMask.orbi && orbi != null) {
+      // Square a bit larger than the face so hair and chin are covered too.
+      final side = (math.max(f.width, f.height) * 2.1).round();
+      final cx = f.center.dx.round(), cy = (f.center.dy - f.height * 0.05).round();
+      img.compositeImage(im, orbi,
+          dstX: cx - side ~/ 2, dstY: cy - side ~/ 2, dstW: side, dstH: side * orbi.height ~/ orbi.width);
+    } else {
+      final pad = math.max(f.width, f.height) * 0.25;
+      final x = (f.left - pad).clamp(0, im.width - 1).round();
+      final y = (f.top - pad * 1.4).clamp(0, im.height - 1).round();
+      final w = (f.width + pad * 2).clamp(1, im.width - x).round();
+      final h = (f.height + pad * 2.4).clamp(1, im.height - y).round();
+      final region = img.copyCrop(im, x: x, y: y, width: w, height: h);
+      final tiny = img.copyResize(region, width: math.max(1, w ~/ 10), interpolation: img.Interpolation.average);
+      final block = img.copyResize(tiny, width: w, height: h, interpolation: img.Interpolation.nearest);
+      img.compositeImage(im, block, dstX: x, dstY: y);
+    }
+  }
 }
 
 bool _processFrame(_FrameJob job) {
@@ -116,6 +164,7 @@ bool _processFrame(_FrameJob job) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) return false;
   var im = img.bakeOrientation(decoded);
+  _maskFaces(im, job);
   // Center-crop to 9:16 portrait, then scale to the video size.
   const target = frameW / frameH;
   final ratio = im.width / im.height;
@@ -168,15 +217,28 @@ class TimelapseRecorder extends ChangeNotifier with WidgetsBindingObserver {
   bool _shooting = false;
   CameraDescription? _camera;
   bool _observing = false;
+  FaceMask mask = FaceMask.none;
+  FaceDetector? _detector;
+  Uint8List? _orbiBytes;
+  List<Rect> _lastFaces = const [];
+  int _lastFacesAge = 0;
 
   int get frameCount => _frames.length;
   bool get active => status == TimelapseStatus.recording || status == TimelapseStatus.starting;
   String? get sessionId => _sessionId;
 
   /// Begins (or resumes, after an app restart) recording for a session.
-  Future<void> start(String sessionId, int startTime) async {
+  Future<void> start(String sessionId, int startTime, {FaceMask mask = FaceMask.none}) async {
     if (!timelapseSupported) return;
     if (_sessionId == sessionId && active) return;
+    this.mask = mask;
+    _lastFaces = const [];
+    if (mask != FaceMask.none) {
+      _detector ??= FaceDetector(options: FaceDetectorOptions(performanceMode: FaceDetectorMode.fast, minFaceSize: 0.08));
+      if (mask == FaceMask.orbi && _orbiBytes == null) {
+        _orbiBytes = (await rootBundle.load(orbiMaskAsset)).buffer.asUint8List();
+      }
+    }
     _sessionId = sessionId;
     _startTime = startTime;
     _frames.clear();
@@ -271,7 +333,11 @@ class TimelapseRecorder extends ChangeNotifier with WidgetsBindingObserver {
       final dir = await _framesDir(sid);
       final dst = '${dir.path}/f_${elapsed.toString().padLeft(10, '0')}.jpg';
       final mirror = ctl.description.lensDirection == CameraLensDirection.front;
-      final ok = await compute(_processFrame, _FrameJob(shot.path, dst, _stamp(elapsed), mirror));
+      final faces = await _detectFaces(shot.path);
+      final ok = await compute(
+        _processFrame,
+        _FrameJob(shot.path, dst, _stamp(elapsed), mirror, mask: mask, faces: faces, orbi: _orbiBytes),
+      );
       try {
         await File(shot.path).delete();
       } catch (_) {}
@@ -288,6 +354,26 @@ class TimelapseRecorder extends ChangeNotifier with WidgetsBindingObserver {
       _shooting = false;
       _schedule();
     }
+  }
+
+  /// Faces to hide in this shot. If detection misses (turned head, blur),
+  /// keep covering where the face last was for a few shots, so a single
+  /// miss never leaves the face showing.
+  Future<List<Rect>> _detectFaces(String path) async {
+    final d = _detector;
+    if (mask == FaceMask.none || d == null) return const [];
+    try {
+      final found = await d.processImage(InputImage.fromFilePath(path));
+      if (found.isNotEmpty) {
+        _lastFaces = [for (final f in found) f.boundingBox];
+        _lastFacesAge = 0;
+        return _lastFaces;
+      }
+    } catch (e) {
+      debugPrint('face detection failed: $e');
+    }
+    if (_lastFaces.isNotEmpty && ++_lastFacesAge <= 5) return _lastFaces;
+    return const [];
   }
 
   /// Drop every other frame and double the interval.
@@ -420,3 +506,8 @@ class TimelapseRenders extends ChangeNotifier {
   }
 }
 
+
+/// Runs the frame pipeline on one photo (for tests and previews).
+@visibleForTesting
+bool processFrameForTest(String src, String dst, int elapsedMs, FaceMask mask, List<Rect> faces, Uint8List? orbi) =>
+    _processFrame(_FrameJob(src, dst, _stamp(elapsedMs), false, mask: mask, faces: faces, orbi: orbi));

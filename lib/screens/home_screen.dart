@@ -133,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
         mode: result.$1,
         targetMs: result.$1 == FocusMode.timer ? result.$2 : null,
         contract: result.$3,
-        timelapse: result.$4,
+        faceMask: result.$4,
       ),
     );
   }
@@ -466,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
 
 // ─── Start-session sheet (stopwatch / timer + learning contract) ───────────
 
-typedef StartChoice = (FocusMode, int, LearningContract?, bool);
+typedef StartChoice = (FocusMode, int, LearningContract?, FaceMask);
 
 const _units = ['문제', '페이지', '개념', '강의'];
 const _estimates = [30, 45, 60, 90, 120];
@@ -484,7 +484,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
   static const _minTimerMs = 60 * 1000;
 
   bool _contractOn = false;
-  bool _timelapseOn = false;
+  FaceMask _mask = FaceMask.none;
   final _subject = TextEditingController();
   final _objective = TextEditingController();
   int _count = 0;
@@ -498,8 +498,8 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
     super.initState();
     _objective.addListener(() => setState(() {}));
     if (timelapseSupported) {
-      timelapsePreferred().then((v) {
-        if (mounted) setState(() => _timelapseOn = v);
+      faceMaskPreferred().then((v) {
+        if (mounted) setState(() => _mask = v);
       });
     }
   }
@@ -631,7 +631,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             child: Tap(
               activeOpacity: 0.85,
               onTap: canStart
-                  ? () => Navigator.of(context).pop<StartChoice>((_mode, _totalMs, _contract(), _timelapseOn))
+                  ? () => Navigator.of(context).pop<StartChoice>((_mode, _totalMs, _contract(), _mask))
                   : null,
               child: Container(
                 padding: EdgeInsets.symmetric(vertical: rs(16)),
@@ -656,61 +656,77 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
     );
   }
 
-  /// Decided here, before the session: the camera can't be switched on or
-  /// off once focusing has started.
+  /// The camera always records the session; the one choice is how the
+  /// face is hidden in the clip. Fixed once the session starts.
   Widget _buildTimelapse(Rs rs, ThemePalette colors) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 280),
-      curve: kMotionCurve,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(18)),
-        border: Border.all(
-          color: _timelapseOn ? colors.primary.withValues(alpha: 0.5) : Colors.transparent,
-          width: 1.5,
-        ),
-      ),
-      child: Tap(
-        activeOpacity: 0.9,
-        onTap: () {
-          setState(() => _timelapseOn = !_timelapseOn);
-          setTimelapsePreferred(_timelapseOn);
-        },
-        child: Padding(
-          padding: EdgeInsets.all(rs(14)),
-          child: Row(children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 280),
-              width: rs(40),
-              height: rs(40),
-              decoration: BoxDecoration(
-                color: _timelapseOn ? colors.primary : colors.primarySoft,
-                borderRadius: BorderRadius.circular(rs(12)),
-              ),
-              alignment: Alignment.center,
-              child: AppIcon('timelapse', size: rs(20), color: _timelapseOn ? colors.onPrimary : colors.primary),
+    Widget option(FaceMask m, Widget icon) {
+      final sel = _mask == m;
+      return Expanded(
+        child: Tap(
+          activeOpacity: 0.85,
+          onTap: () {
+            setState(() => _mask = m);
+            setFaceMaskPreferred(m);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: kMotionCurve,
+            padding: EdgeInsets.symmetric(vertical: rs(10)),
+            decoration: BoxDecoration(
+              color: sel ? colors.primary : colors.bg,
+              borderRadius: BorderRadius.circular(rs(12)),
             ),
-            SizedBox(width: rs(12)),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('집중 타임랩스',
-                    style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.text)),
-                SizedBox(height: rs(2)),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    _timelapseOn ? '15초 영상으로 남겨요 · 시작 후엔 바꿀 수 없어요' : '공부하는 모습을 15초 영상으로 남겨요',
-                    key: ValueKey(_timelapseOn),
-                    style: TextStyle(fontSize: rs(12), color: colors.textFaint, height: 1.35),
-                  ),
-                ),
-              ]),
-            ),
-            SizedBox(width: rs(8)),
-            _Switch(on: _timelapseOn, rs: rs),
-          ]),
+            child: Column(children: [
+              SizedBox(height: rs(30), child: Center(child: icon)),
+              SizedBox(height: rs(4)),
+              Text(m.label,
+                  style: TextStyle(
+                      fontSize: rs(12),
+                      fontWeight: FontWeight.w700,
+                      color: sel ? colors.onPrimary : colors.textMuted)),
+            ]),
+          ),
         ),
-      ),
+      );
+    }
+
+    Color ic(FaceMask m) => _mask == m ? colors.onPrimary : colors.primary;
+    return Container(
+      padding: EdgeInsets.all(rs(14)),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: rs(40),
+            height: rs(40),
+            decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(12))),
+            alignment: Alignment.center,
+            child: AppIcon('timelapse', size: rs(20), color: colors.primary),
+          ),
+          SizedBox(width: rs(12)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('집중 타임랩스',
+                  style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.text)),
+              SizedBox(height: rs(2)),
+              Text('카메라가 공부하는 모습을 15초 영상으로 남겨요',
+                  style: TextStyle(fontSize: rs(12), color: colors.textFaint, height: 1.35)),
+            ]),
+          ),
+        ]),
+        SizedBox(height: rs(14)),
+        Text('얼굴 가리기',
+            style: TextStyle(
+                fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+        SizedBox(height: rs(8)),
+        Row(children: [
+          option(FaceMask.none, Icon(Icons.face_rounded, size: rs(24), color: ic(FaceMask.none))),
+          SizedBox(width: rs(8)),
+          option(FaceMask.orbi, Image.asset(orbiMaskAsset, height: rs(30))),
+          SizedBox(width: rs(8)),
+          option(FaceMask.blur, Icon(Icons.blur_on_rounded, size: rs(26), color: ic(FaceMask.blur))),
+        ]),
+      ]),
     );
   }
 

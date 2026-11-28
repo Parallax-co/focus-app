@@ -55,7 +55,7 @@ class _TimelapseFocusCardState extends State<TimelapseFocusCard> with SingleTick
         switch (st) {
           case TimelapseStatus.recording:
             title = '타임랩스 촬영 중';
-            sub = '${_every(_rec.intervalMs)} 한 장 · ${_rec.frameCount}장 · 끝나면 15초 영상';
+            sub = '${_every(_rec.intervalMs)} 한 장 · ${_rec.frameCount}장${_rec.mask == FaceMask.none ? '' : ' · ${_rec.mask.label}'}';
           case TimelapseStatus.starting:
             title = '카메라 준비 중…';
             sub = '잠시만 기다려 주세요';

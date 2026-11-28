@@ -17,14 +17,15 @@ class ActiveFocusSession {
   final FocusMode mode;
   final int? targetMs;
   final LearningContract? contract;
-  final bool timelapse;
+  /// Face mask for the timelapse (FaceMask.name); the camera always records.
+  final String faceMask;
   const ActiveFocusSession({
     required this.sessionId,
     required this.startTime,
     this.mode = FocusMode.stopwatch,
     this.targetMs,
     this.contract,
-    this.timelapse = false,
+    this.faceMask = 'none',
   });
 
   bool get isValid {
@@ -38,7 +39,7 @@ class ActiveFocusSession {
         'mode': mode.name,
         if (mode == FocusMode.timer && targetMs != null) 'targetMs': targetMs,
         if (contract != null) 'contract': contract!.toMap(),
-        if (timelapse) 'timelapse': true,
+        'faceMask': faceMask,
       };
 }
 
@@ -60,7 +61,7 @@ Future<ActiveFocusSession?> readActiveSession() async {
       contract: p['contract'] is Map
           ? LearningContract.fromMap(Map<String, dynamic>.from(p['contract'] as Map))
           : null,
-      timelapse: p['timelapse'] == true,
+      faceMask: p['faceMask'] is String ? p['faceMask'] as String : 'none',
     );
   } catch (_) {
     return null;

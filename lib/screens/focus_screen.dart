@@ -24,13 +24,13 @@ class FocusArgs {
   final FocusMode mode;
   final int? targetMs;
   final LearningContract? contract;
-  final bool timelapse;
+  final FaceMask faceMask;
   const FocusArgs({
     required this.sessionId,
     this.mode = FocusMode.stopwatch,
     this.targetMs,
     this.contract,
-    this.timelapse = false,
+    this.faceMask = FaceMask.none,
   });
 }
 
@@ -59,7 +59,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   FocusMode _mode = FocusMode.stopwatch;
   int? _targetMs;
   LearningContract? _contract;
-  bool _timelapse = false; // chosen before starting; fixed for the session
+  FaceMask _mask = FaceMask.none; // chosen before starting; fixed for the session
   List<Session> _past = const [];
   bool _ended = false;
   bool _firedComplete = false;
@@ -121,8 +121,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       _mode = nextMode;
       _targetMs = nextMode == FocusMode.timer ? nextTarget : null;
       _contract = nextContract;
-      _timelapse = timelapseSupported &&
-          (args?.timelapse ?? (savedValid && saved.sessionId == nextId && saved.timelapse));
+      _mask = args?.faceMask ??
+          (savedValid && saved.sessionId == nextId ? faceMaskFromName(saved.faceMask) : FaceMask.none);
       _elapsedMs = DateTime.now().millisecondsSinceEpoch - nextStart;
       _ready = true;
     });
@@ -133,12 +133,13 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       mode: nextMode,
       targetMs: _targetMs,
       contract: _contract,
-      timelapse: _timelapse,
+      faceMask: _mask.name,
     ));
     if (!mounted) return;
-    // Timelapse (also carries on after an app restart).
-    if (_timelapse && TimelapseRecorder.instance.sessionId != nextId) {
-      TimelapseRecorder.instance.start(nextId, nextStart);
+    // The timelapse camera always records a session (and carries on after
+    // an app restart); the user only picks how their face is hidden.
+    if (timelapseSupported && TimelapseRecorder.instance.sessionId != nextId) {
+      TimelapseRecorder.instance.start(nextId, nextStart, mask: _mask);
     }
     if (!mounted) return;
     // Past sessions for the live ghost race (this session excluded).
@@ -232,7 +233,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       mode: _mode,
       targetMs: newTarget,
       contract: _contract,
-      timelapse: _timelapse,
+      faceMask: _mask.name,
     ));
     _startTicker();
   }
@@ -386,7 +387,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                   SizedBox(height: rs(22)),
                   if (_contract != null)
                     _ContractCard(rs: rs, contract: _contract!, elapsedMs: _elapsedMs),
-                  if (_ready && _timelapse && _startTime != null)
+                  if (_ready && timelapseSupported && _startTime != null)
                     TimelapseFocusCard(rs: rs, sessionId: _sessionId, startTime: _startTime!),
                   Tap(
                     activeOpacity: 0.85,
