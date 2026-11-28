@@ -78,6 +78,7 @@ const Map<String, IconData> _icons = {
   'subject': Icons.bookmark_rounded,
   'speed': Icons.speed_rounded,
   'bolt': Icons.bolt_rounded,
+  'timelapse': Icons.timelapse_rounded,
 };
 
 class AppIcon extends StatelessWidget {

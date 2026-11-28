@@ -17,12 +17,14 @@ class ActiveFocusSession {
   final FocusMode mode;
   final int? targetMs;
   final LearningContract? contract;
+  final bool timelapse;
   const ActiveFocusSession({
     required this.sessionId,
     required this.startTime,
     this.mode = FocusMode.stopwatch,
     this.targetMs,
     this.contract,
+    this.timelapse = false,
   });
 
   bool get isValid {
@@ -36,6 +38,7 @@ class ActiveFocusSession {
         'mode': mode.name,
         if (mode == FocusMode.timer && targetMs != null) 'targetMs': targetMs,
         if (contract != null) 'contract': contract!.toMap(),
+        if (timelapse) 'timelapse': true,
       };
 }
 
@@ -57,6 +60,7 @@ Future<ActiveFocusSession?> readActiveSession() async {
       contract: p['contract'] is Map
           ? LearningContract.fromMap(Map<String, dynamic>.from(p['contract'] as Map))
           : null,
+      timelapse: p['timelapse'] == true,
     );
   } catch (_) {
     return null;

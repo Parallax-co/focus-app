@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../services/timelapse.dart';
 import '../services/ai_summary.dart';
 import '../services/leaderboard.dart';
 import '../services/photo.dart';
@@ -119,6 +120,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
   Future<void> _discard() async {
     setState(() => _toast = false);
     await deleteSession(a.sessionId);
+    await deleteTimelapse(a.sessionId);
     if (mounted) context.go('/');
   }
 

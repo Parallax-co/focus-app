@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../services/insights.dart';
 import '../widgets/motion.dart';
 import '../widgets/orbi.dart';
+import '../widgets/timelapse_widgets.dart';
 import 'summary_screen.dart';
 
 const maxPhotos = 6;
@@ -276,6 +277,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
           SizedBox(width: rs(12)),
           _statCard(rs, colors, '시작 시각', formatClock(_start)),
         ]),
+        TimelapseResultCard(sessionId: widget.args.sessionId),
         if (_contract != null) ...[
           SizedBox(height: rs(16)),
           FadeSlideIn(index: 1, child: _buildContractCheck(rs, colors)),

@@ -27,7 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>공부한 내용을 사진으로 남기기 위해 카메라를 사용해요.</string>
+	<string>공부한 내용을 사진으로 남기고, 집중하는 모습을 타임랩스로 기록하기 위해 카메라를 사용해요.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>집중 타임랩스 영상을 사진 앱에 저장하기 위해 필요해요.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>공부 사진을 앨범에서 불러오기 위해 사진 접근이 필요해요.</string>
 	<key>UIApplicationSceneManifest</key>

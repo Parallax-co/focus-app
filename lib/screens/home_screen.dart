@@ -10,6 +10,7 @@ import '../services/active_session.dart';
 import '../services/stats.dart';
 import '../services/insights.dart';
 import '../services/storage.dart';
+import '../services/timelapse.dart';
 import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
@@ -132,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
         mode: result.$1,
         targetMs: result.$1 == FocusMode.timer ? result.$2 : null,
         contract: result.$3,
+        timelapse: result.$4,
       ),
     );
   }
@@ -464,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
 
 // ─── Start-session sheet (stopwatch / timer + learning contract) ───────────
 
-typedef StartChoice = (FocusMode, int, LearningContract?);
+typedef StartChoice = (FocusMode, int, LearningContract?, bool);
 
 const _units = ['문제', '페이지', '개념', '강의'];
 const _estimates = [30, 45, 60, 90, 120];
@@ -482,6 +484,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
   static const _minTimerMs = 60 * 1000;
 
   bool _contractOn = false;
+  bool _timelapseOn = false;
   final _subject = TextEditingController();
   final _objective = TextEditingController();
   int _count = 0;
@@ -494,6 +497,11 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
   void initState() {
     super.initState();
     _objective.addListener(() => setState(() {}));
+    if (timelapseSupported) {
+      timelapsePreferred().then((v) {
+        if (mounted) setState(() => _timelapseOn = v);
+      });
+    }
   }
 
   @override
@@ -612,6 +620,10 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
           ),
           SizedBox(height: rs(16)),
           _buildContract(rs, colors),
+          if (timelapseSupported) ...[
+            SizedBox(height: rs(10)),
+            _buildTimelapse(rs, colors),
+          ],
           SizedBox(height: rs(20)),
           AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
@@ -619,7 +631,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             child: Tap(
               activeOpacity: 0.85,
               onTap: canStart
-                  ? () => Navigator.of(context).pop<StartChoice>((_mode, _totalMs, _contract()))
+                  ? () => Navigator.of(context).pop<StartChoice>((_mode, _totalMs, _contract(), _timelapseOn))
                   : null,
               child: Container(
                 padding: EdgeInsets.symmetric(vertical: rs(16)),
@@ -640,6 +652,64 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Decided here, before the session: the camera can't be switched on or
+  /// off once focusing has started.
+  Widget _buildTimelapse(Rs rs, ThemePalette colors) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 280),
+      curve: kMotionCurve,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(rs(18)),
+        border: Border.all(
+          color: _timelapseOn ? colors.primary.withValues(alpha: 0.5) : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      child: Tap(
+        activeOpacity: 0.9,
+        onTap: () {
+          setState(() => _timelapseOn = !_timelapseOn);
+          setTimelapsePreferred(_timelapseOn);
+        },
+        child: Padding(
+          padding: EdgeInsets.all(rs(14)),
+          child: Row(children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 280),
+              width: rs(40),
+              height: rs(40),
+              decoration: BoxDecoration(
+                color: _timelapseOn ? colors.primary : colors.primarySoft,
+                borderRadius: BorderRadius.circular(rs(12)),
+              ),
+              alignment: Alignment.center,
+              child: AppIcon('timelapse', size: rs(20), color: _timelapseOn ? colors.onPrimary : colors.primary),
+            ),
+            SizedBox(width: rs(12)),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('집중 타임랩스',
+                    style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.text)),
+                SizedBox(height: rs(2)),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    _timelapseOn ? '15초 영상으로 남겨요 · 시작 후엔 바꿀 수 없어요' : '공부하는 모습을 15초 영상으로 남겨요',
+                    key: ValueKey(_timelapseOn),
+                    style: TextStyle(fontSize: rs(12), color: colors.textFaint, height: 1.35),
+                  ),
+                ),
+              ]),
+            ),
+            SizedBox(width: rs(8)),
+            _Switch(on: _timelapseOn, rs: rs),
+          ]),
+        ),
       ),
     );
   }

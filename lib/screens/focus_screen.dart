@@ -11,10 +11,12 @@ import 'package:vibration/vibration.dart';
 import '../services/active_session.dart';
 import '../services/insights.dart';
 import '../services/storage.dart';
+import '../services/timelapse.dart';
 import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
+import '../widgets/timelapse_widgets.dart';
 import 'study_end_screen.dart';
 
 class FocusArgs {
@@ -22,7 +24,14 @@ class FocusArgs {
   final FocusMode mode;
   final int? targetMs;
   final LearningContract? contract;
-  const FocusArgs({required this.sessionId, this.mode = FocusMode.stopwatch, this.targetMs, this.contract});
+  final bool timelapse;
+  const FocusArgs({
+    required this.sessionId,
+    this.mode = FocusMode.stopwatch,
+    this.targetMs,
+    this.contract,
+    this.timelapse = false,
+  });
 }
 
 String _formatElapsed(int ms) {
@@ -50,6 +59,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   FocusMode _mode = FocusMode.stopwatch;
   int? _targetMs;
   LearningContract? _contract;
+  bool _timelapse = false; // chosen before starting; fixed for the session
   List<Session> _past = const [];
   bool _ended = false;
   bool _firedComplete = false;
@@ -111,6 +121,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       _mode = nextMode;
       _targetMs = nextMode == FocusMode.timer ? nextTarget : null;
       _contract = nextContract;
+      _timelapse = timelapseSupported &&
+          (args?.timelapse ?? (savedValid && saved.sessionId == nextId && saved.timelapse));
       _elapsedMs = DateTime.now().millisecondsSinceEpoch - nextStart;
       _ready = true;
     });
@@ -121,7 +133,13 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       mode: nextMode,
       targetMs: _targetMs,
       contract: _contract,
+      timelapse: _timelapse,
     ));
+    if (!mounted) return;
+    // Timelapse (also carries on after an app restart).
+    if (_timelapse && TimelapseRecorder.instance.sessionId != nextId) {
+      TimelapseRecorder.instance.start(nextId, nextStart);
+    }
     if (!mounted) return;
     // Past sessions for the live ghost race (this session excluded).
     getSessions().then((all) {
@@ -214,6 +232,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       mode: _mode,
       targetMs: newTarget,
       contract: _contract,
+      timelapse: _timelapse,
     ));
     _startTicker();
   }
@@ -269,6 +288,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     final start = _startTime ?? DateTime.now().millisecondsSinceEpoch;
     final duration = DateTime.now().millisecondsSinceEpoch - start;
     clearActiveSession();
+    TimelapseRecorder.instance.finish(_sessionId, keep: duration > 10000);
 
     // Save the raw session right away (if it lasted more than 10s) so it is
     // never lost, even if the user skips the note.
@@ -366,7 +386,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                   SizedBox(height: rs(22)),
                   if (_contract != null)
                     _ContractCard(rs: rs, contract: _contract!, elapsedMs: _elapsedMs),
-                  _DndNudge(rs: rs),
+                  if (_ready && _timelapse && _startTime != null)
+                    TimelapseFocusCard(rs: rs, sessionId: _sessionId, startTime: _startTime!),
                   Tap(
                     activeOpacity: 0.85,
                     onTap: _confirmEnd,
@@ -578,67 +599,6 @@ class _TimerDoneCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _DndNudge extends StatefulWidget {
-  final Rs rs;
-  const _DndNudge({required this.rs});
-  @override
-  State<_DndNudge> createState() => _DndNudgeState();
-}
-
-class _DndNudgeState extends State<_DndNudge> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final rs = widget.rs;
-    final colors = context.colors;
-    final fade = CurvedAnimation(parent: _c, curve: const Interval(0, 0.6));
-    final slide = Tween(begin: 12.0, end: 0.0).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack));
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, child) => Opacity(
-        opacity: fade.value,
-        child: Transform.translate(offset: Offset(0, slide.value), child: child),
-      ),
-      child: Container(
-        margin: EdgeInsets.only(bottom: rs(10)),
-        padding: EdgeInsets.all(rs(14)),
-        decoration: BoxDecoration(
-          color: colors.primarySoft,
-          border: Border.all(color: colors.primary.withValues(alpha: 0.28)),
-          borderRadius: BorderRadius.circular(rs(20)),
-        ),
-        child: Row(children: [
-          Container(
-            width: rs(38),
-            height: rs(38),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(11))),
-            child: Text('!',
-                style: TextStyle(color: colors.onPrimary, fontSize: rs(18), fontWeight: FontWeight.w900)),
-          ),
-          SizedBox(width: rs(12)),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('방해 금지 모드를 켜세요',
-                  style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: wordmarkColor)),
-              SizedBox(height: rs(3)),
-              Text('설정 → 집중 모드 → 방해 금지\n에서 활성화하면 더 집중할 수 있어요',
-                  style: TextStyle(fontSize: rs(11), color: wordmarkColor.withValues(alpha: 0.6), height: 17 / 11)),
-            ]),
-          ),
-        ]),
-      ),
     );
   }
 }

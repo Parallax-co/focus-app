@@ -9,6 +9,8 @@ import '../services/ai_summary.dart';
 import '../services/storage.dart';
 import '../theme/themes.dart';
 import '../utils/format.dart';
+import '../services/timelapse.dart';
+import '../widgets/timelapse_widgets.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
@@ -42,6 +44,7 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
   List<Session> _sessions = [];
+  Set<String> _timelapses = {};
   final _search = TextEditingController();
 
   @override
@@ -52,7 +55,13 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
 
   Future<void> _load() async {
     final s = await getSessions();
-    if (mounted) setState(() => _sessions = s);
+    final t = await timelapseIds();
+    if (mounted) {
+      setState(() {
+        _sessions = s;
+        _timelapses = t;
+      });
+    }
   }
 
   @override
@@ -256,7 +265,7 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                   ),
                 ),
                 for (final s in g.$2)
-                  _SessionCard(session: s, onTap: () => _open(s)),
+                  _SessionCard(session: s, hasTimelapse: _timelapses.contains(s.id), onTap: () => _open(s)),
                 SizedBox(height: rs(14)),
               ],
           ]),
@@ -269,7 +278,8 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
 class _SessionCard extends StatelessWidget {
   final Session session;
   final VoidCallback onTap;
-  const _SessionCard({required this.session, required this.onTap});
+  final bool hasTimelapse;
+  const _SessionCard({required this.session, required this.onTap, this.hasTimelapse = false});
 
   @override
   Widget build(BuildContext context) {
@@ -386,10 +396,11 @@ class _SessionCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (s.allPhotos.isNotEmpty || hasSummary) ...[
+                    if (s.allPhotos.isNotEmpty || hasSummary || hasTimelapse) ...[
                       SizedBox(height: rs(10)),
                       Row(
                         children: [
+                          if (hasTimelapse) tag('timelapse', '타임랩스'),
                           if (s.allPhotos.isNotEmpty)
                             tag('image-outline', '사진 ${s.allPhotos.length}'),
                           if (hasSummary) tag('sparkles', 'AI 요약'),
@@ -584,6 +595,7 @@ class _DetailSheetState extends State<_DetailSheet> {
     );
     if (ok == true && mounted) {
       await deleteSession(_s.id);
+      await deleteTimelapse(_s.id);
       await widget.onChanged();
       if (mounted) Navigator.of(context).pop();
     }
@@ -795,6 +807,17 @@ class _DetailSheetState extends State<_DetailSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                TimelapseHistorySection(
+                  sessionId: _s.id,
+                  wrap: (body) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      sectionTitle('timelapse', '집중 타임랩스'),
+                      body,
+                      SizedBox(height: rs(22)),
+                    ],
+                  ),
+                ),
                 if (photos.isNotEmpty) ...[
                   sectionTitle('image-outline', '첨부 사진'),
                   Wrap(
