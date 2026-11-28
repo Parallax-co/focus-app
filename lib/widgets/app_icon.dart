@@ -64,6 +64,20 @@ const Map<String, IconData> _icons = {
   'users': Icons.group_rounded,
   'globe': Icons.public_rounded,
   'trophy': Icons.emoji_events_rounded,
+  'flag': Icons.flag_rounded,
+  'contract': Icons.task_alt_rounded,
+  'target': Icons.track_changes_rounded,
+  'ghost': Icons.directions_run_rounded,
+  'replay': Icons.slow_motion_video_rounded,
+  'remove': Icons.remove_rounded,
+  'star': Icons.star_rounded,
+  'star-border': Icons.star_border_rounded,
+  'trending-up': Icons.trending_up_rounded,
+  'trending-down': Icons.trending_down_rounded,
+  'coffee': Icons.coffee_rounded,
+  'subject': Icons.bookmark_rounded,
+  'speed': Icons.speed_rounded,
+  'bolt': Icons.bolt_rounded,
 };
 
 class AppIcon extends StatelessWidget {

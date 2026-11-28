@@ -16,6 +16,7 @@ class Session {
   final bool isPublic;
   final int? createdAt;
   final int? updatedAt;
+  final LearningContract? contract;
 
   const Session({
     required this.id,
@@ -29,7 +30,10 @@ class Session {
     this.isPublic = false,
     this.createdAt,
     this.updatedAt,
+    this.contract,
   });
+
+  int get endTime => startTime + durationMs;
 
   /// All photos, falling back to the legacy single-photo field.
   List<String> get allPhotos {
@@ -52,7 +56,74 @@ class Session {
         isPublic: d['isPublic'] == true,
         createdAt: d['createdAt'] == null ? null : _asInt(d['createdAt']),
         updatedAt: d['updatedAt'] == null ? null : _asInt(d['updatedAt']),
+        contract: d['contract'] is Map
+            ? LearningContract.fromMap(Map<String, dynamic>.from(d['contract'] as Map))
+            : null,
       );
+}
+
+/// 학습 계약: what the student commits to before a session, and how it went.
+class LearningContract {
+  final String objective;
+  final String? subject;
+  final int? targetCount; // e.g. 20 (문제)
+  final String? unit; // e.g. '문제', '페이지'
+  final int? estimatedMs;
+  // Filled in after the session.
+  final int? completedCount;
+  final int? fulfillment; // 0..100, self-reported
+  final int? focusRating; // 1..5, self-reported
+
+  const LearningContract({
+    required this.objective,
+    this.subject,
+    this.targetCount,
+    this.unit,
+    this.estimatedMs,
+    this.completedCount,
+    this.fulfillment,
+    this.focusRating,
+  });
+
+  bool get evaluated => fulfillment != null;
+  bool get fulfilled => (fulfillment ?? 0) >= 100;
+
+  LearningContract evaluate({int? completedCount, required int fulfillment, int? focusRating}) =>
+      LearningContract(
+        objective: objective,
+        subject: subject,
+        targetCount: targetCount,
+        unit: unit,
+        estimatedMs: estimatedMs,
+        completedCount: completedCount,
+        fulfillment: fulfillment.clamp(0, 100),
+        focusRating: focusRating,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'objective': objective,
+        if (subject != null && subject!.isNotEmpty) 'subject': subject,
+        if (targetCount != null) 'targetCount': targetCount,
+        if (unit != null) 'unit': unit,
+        if (estimatedMs != null) 'estimatedMs': estimatedMs,
+        if (completedCount != null) 'completedCount': completedCount,
+        if (fulfillment != null) 'fulfillment': fulfillment,
+        if (focusRating != null) 'focusRating': focusRating,
+      };
+
+  factory LearningContract.fromMap(Map<String, dynamic> d) {
+    int? n(String k) => d[k] == null ? null : _asInt(d[k]);
+    return LearningContract(
+      objective: d['objective'] as String? ?? '',
+      subject: d['subject'] as String?,
+      targetCount: n('targetCount'),
+      unit: d['unit'] as String?,
+      estimatedMs: n('estimatedMs'),
+      completedCount: n('completedCount'),
+      fulfillment: n('fulfillment'),
+      focusRating: n('focusRating'),
+    );
+  }
 }
 
 int _asInt(dynamic v) {
@@ -155,6 +226,7 @@ Future<void> saveSession({
   List<String>? photoUris,
   bool? isPublic,
   int? createdAt,
+  LearningContract? contract,
 }) async {
   final uid = _uid;
   if (uid == null) {
@@ -174,6 +246,7 @@ Future<void> saveSession({
     'updatedAt': now,
   };
   if (isPublic != null) data['isPublic'] = isPublic;
+  if (contract != null) data['contract'] = contract.toMap();
   try {
     await _db.collection('users').doc(uid).collection('sessions').doc(id).set(
           data,
@@ -181,6 +254,20 @@ Future<void> saveSession({
         );
   } catch (e) {
     debugPrint('saveSession error: $e');
+  }
+}
+
+/// Writes only the session's learning contract (keeps every other field).
+Future<void> saveContract(String sessionId, LearningContract contract) async {
+  final uid = _uid;
+  if (uid == null) return;
+  try {
+    await _db.collection('users').doc(uid).collection('sessions').doc(sessionId).set(
+      {'contract': contract.toMap(), 'updatedAt': DateTime.now().millisecondsSinceEpoch},
+      SetOptions(merge: true),
+    );
+  } catch (e) {
+    debugPrint('saveContract error: $e');
   }
 }
 

@@ -128,6 +128,38 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
 
             // Summary card: tap to expand it into detailed stats.
             HistorySummaryCard(sessions: _sessions),
+            SizedBox(height: rs(12)),
+
+            // Study Replay entry
+            Tap(
+              activeOpacity: 0.9,
+              onTap: () => context.push('/replay'),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: rs(16), vertical: rs(14)),
+                decoration: BoxDecoration(
+                  color: colors.primarySoft,
+                  borderRadius: BorderRadius.circular(rs(16)),
+                ),
+                child: Row(
+                  children: [
+                    AppIcon('replay', size: rs(20), color: colors.primary),
+                    SizedBox(width: rs(10)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('스터디 리플레이',
+                              style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: colors.primary)),
+                          Text('오늘 하루와 이번 주를 한눈에 다시 보기',
+                              style: TextStyle(fontSize: rs(12), color: colors.textMuted)),
+                        ],
+                      ),
+                    ),
+                    AppIcon('chevron-forward', size: rs(20), color: colors.primary),
+                  ],
+                ),
+              ),
+            ),
             SizedBox(height: rs(14)),
 
             // Search

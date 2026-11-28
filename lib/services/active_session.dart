@@ -4,6 +4,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'storage.dart';
+
 const _key = 'monotask_active_focus_session_v1';
 const maxRestoreMs = 24 * 60 * 60 * 1000;
 
@@ -14,11 +16,13 @@ class ActiveFocusSession {
   final int startTime;
   final FocusMode mode;
   final int? targetMs;
+  final LearningContract? contract;
   const ActiveFocusSession({
     required this.sessionId,
     required this.startTime,
     this.mode = FocusMode.stopwatch,
     this.targetMs,
+    this.contract,
   });
 
   bool get isValid {
@@ -31,6 +35,7 @@ class ActiveFocusSession {
         'startTime': startTime,
         'mode': mode.name,
         if (mode == FocusMode.timer && targetMs != null) 'targetMs': targetMs,
+        if (contract != null) 'contract': contract!.toMap(),
       };
 }
 
@@ -49,6 +54,9 @@ Future<ActiveFocusSession?> readActiveSession() async {
       startTime: (p['startTime'] as num).toInt(),
       mode: mode,
       targetMs: targetMs,
+      contract: p['contract'] is Map
+          ? LearningContract.fromMap(Map<String, dynamic>.from(p['contract'] as Map))
+          : null,
     );
   } catch (_) {
     return null;

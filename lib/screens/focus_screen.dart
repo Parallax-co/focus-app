@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:vibration/vibration.dart';
 
 import '../services/active_session.dart';
+import '../services/insights.dart';
 import '../services/storage.dart';
 import '../theme/themes.dart';
 import '../utils/format.dart';
@@ -20,7 +21,8 @@ class FocusArgs {
   final String sessionId;
   final FocusMode mode;
   final int? targetMs;
-  const FocusArgs({required this.sessionId, this.mode = FocusMode.stopwatch, this.targetMs});
+  final LearningContract? contract;
+  const FocusArgs({required this.sessionId, this.mode = FocusMode.stopwatch, this.targetMs, this.contract});
 }
 
 String _formatElapsed(int ms) {
@@ -47,6 +49,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   int _elapsedMs = 0;
   FocusMode _mode = FocusMode.stopwatch;
   int? _targetMs;
+  LearningContract? _contract;
+  List<Session> _past = const [];
   bool _ended = false;
   bool _firedComplete = false;
   bool _ready = false;
@@ -87,6 +91,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
 
     FocusMode nextMode;
     int? nextTarget;
+    final LearningContract? nextContract =
+        args?.contract ?? (savedValid && saved.sessionId == nextId ? saved.contract : null);
     if (args != null) {
       nextMode = args.mode;
       nextTarget = args.mode == FocusMode.timer && (args.targetMs ?? 0) > 0 ? args.targetMs : null;
@@ -104,6 +110,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       _startTime = nextStart;
       _mode = nextMode;
       _targetMs = nextMode == FocusMode.timer ? nextTarget : null;
+      _contract = nextContract;
       _elapsedMs = DateTime.now().millisecondsSinceEpoch - nextStart;
       _ready = true;
     });
@@ -113,8 +120,13 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       startTime: nextStart,
       mode: nextMode,
       targetMs: _targetMs,
+      contract: _contract,
     ));
     if (!mounted) return;
+    // Past sessions for the live ghost race (this session excluded).
+    getSessions().then((all) {
+      if (mounted) setState(() => _past = all.where((x) => x.id != nextId).toList());
+    });
 
     // Restored a timer that already ran out while the app was closed.
     if (_mode == FocusMode.timer && _targetMs != null && _elapsedMs >= _targetMs!) {
@@ -201,6 +213,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       startTime: _startTime ?? now,
       mode: _mode,
       targetMs: newTarget,
+      contract: _contract,
     ));
     _startTicker();
   }
@@ -260,12 +273,23 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     // Save the raw session right away (if it lasted more than 10s) so it is
     // never lost, even if the user skips the note.
     if (duration > 10000) {
-      saveSession(id: _sessionId, startTime: start, durationMs: duration);
+      saveSession(
+        id: _sessionId,
+        startTime: start,
+        durationMs: duration,
+        subject: _contract?.subject,
+        contract: _contract,
+      );
     }
 
     context.pushReplacement(
       '/study-end',
-      extra: StudyEndArgs(sessionId: _sessionId, durationMs: duration < 0 ? 0 : duration, startTime: start),
+      extra: StudyEndArgs(
+        sessionId: _sessionId,
+        durationMs: duration < 0 ? 0 : duration,
+        startTime: start,
+        contract: duration > 10000 ? _contract : null,
+      ),
     );
   }
 
@@ -273,7 +297,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
     final colors = context.colors;
-    final circle = rs(220).clamp(120.0, 260.0);
+    final circle = (_contract != null ? rs(190) : rs(220)).clamp(120.0, 260.0);
     final radius = (circle / 2 - 10).clamp(1.0, double.infinity);
     final stroke = rs(8);
 
@@ -287,9 +311,11 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       child: Scaffold(
         backgroundColor: colors.surfaceDark,
         body: SafeArea(
-          child: Padding(
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
             padding: EdgeInsets.all(rs(24)),
-            child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: (box.maxHeight - rs(48)).clamp(0, double.infinity)),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -335,7 +361,11 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  SizedBox(height: rs(40)),
+                  SizedBox(height: rs(18)),
+                  if (_ready) _GhostPill(rs: rs, past: _past, elapsedMs: _elapsedMs),
+                  SizedBox(height: rs(22)),
+                  if (_contract != null)
+                    _ContractCard(rs: rs, contract: _contract!, elapsedMs: _elapsedMs),
                   _DndNudge(rs: rs),
                   Tap(
                     activeOpacity: 0.85,
@@ -361,7 +391,139 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// Live race against the same weekday last week, updated every second.
+class _GhostPill extends StatelessWidget {
+  final Rs rs;
+  final List<Session> past;
+  final int elapsedMs;
+  const _GhostPill({required this.rs, required this.past, required this.elapsedMs});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final (you, ghost) = ghostDayNow(past, elapsedMs);
+    final diff = you - ghost;
+    final ahead = diff >= 0;
+    final String text;
+    if (ghost == 0) {
+      text = '지난주 이 시간엔 공부 기록이 없어요';
+    } else if (diff.abs() < 60000) {
+      text = '과거의 나와 나란히 달리는 중';
+    } else {
+      text = ahead ? '과거의 나보다 ${formatHmCoarse(diff)} 앞서는 중' : '과거의 나까지 ${formatHmCoarse(-diff)} 남았어요';
+    }
+    final accent = ahead ? wordmarkColor : colors.heat[2];
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      child: Container(
+        key: ValueKey(text),
+        padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(8)),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon('ghost', size: rs(15), color: accent.withValues(alpha: 0.85)),
+            SizedBox(width: rs(6)),
+            Text(
+              text,
+              style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w600, color: accent.withValues(alpha: 0.85)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The learning contract the student made before starting.
+class _ContractCard extends StatelessWidget {
+  final Rs rs;
+  final LearningContract contract;
+  final int elapsedMs;
+  const _ContractCard({required this.rs, required this.contract, required this.elapsedMs});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final est = contract.estimatedMs ?? 0;
+    final p = est > 0 ? (elapsedMs / est).clamp(0.0, 1.0) : 0.0;
+    final faint = wordmarkColor.withValues(alpha: 0.55);
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: rs(10)),
+      padding: EdgeInsets.all(rs(16)),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(rs(20)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon('contract', size: rs(15), color: colors.heat[2]),
+              SizedBox(width: rs(6)),
+              Text('나의 학습 계약',
+                  style: TextStyle(fontSize: rs(11), fontWeight: FontWeight.w700, color: faint, letterSpacing: 0.5)),
+              const Spacer(),
+              if ((contract.subject ?? '').isNotEmpty)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: rs(8), vertical: rs(3)),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(contract.subject!,
+                      style: TextStyle(fontSize: rs(11), fontWeight: FontWeight.w700, color: wordmarkColor)),
+                ),
+            ],
+          ),
+          SizedBox(height: rs(8)),
+          Text(contract.objective,
+              style: TextStyle(fontSize: rs(16), fontWeight: FontWeight.w700, color: wordmarkColor, height: 1.3)),
+          if (est > 0) ...[
+            SizedBox(height: rs(12)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: rs(5),
+                child: Stack(children: [
+                  Container(color: Colors.white.withValues(alpha: 0.08)),
+                  AnimatedFractionallySizedBox(
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    widthFactor: p,
+                    child: Container(color: colors.heat[2]),
+                  ),
+                ]),
+              ),
+            ),
+            SizedBox(height: rs(6)),
+            Row(
+              children: [
+                Text(
+                  contract.targetCount != null ? '목표 ${contract.targetCount}${contract.unit ?? ''}' : '예상 시간',
+                  style: TextStyle(fontSize: rs(11), color: faint),
+                ),
+                const Spacer(),
+                Text('${formatHmCoarse(elapsedMs)} / ${formatHmCoarse(est)}',
+                    style: TextStyle(fontSize: rs(11), color: faint, fontFeatures: const [FontFeature.tabularFigures()])),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

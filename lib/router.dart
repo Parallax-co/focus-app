@@ -5,10 +5,12 @@ import 'screens/camera_screen.dart';
 import 'screens/focus_screen.dart';
 import 'screens/friend_profile_screen.dart';
 import 'screens/friends_screen.dart';
+import 'screens/ghost_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/quiz_screen.dart';
+import 'screens/replay_screen.dart';
 import 'screens/stats_screen.dart';
 import 'screens/study_end_screen.dart';
 import 'screens/summary_screen.dart';
@@ -106,6 +108,16 @@ GoRouter buildRouter(String initialLocation) {
           s,
           CameraScreen(existing: (s.extra as List<String>?) ?? const []),
         ),
+      ),
+      GoRoute(
+        path: '/ghost',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, s) => fadeRisePage(s, const GhostScreen()),
+      ),
+      GoRoute(
+        path: '/replay',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, s) => fadeRisePage(s, const ReplayScreen()),
       ),
       GoRoute(
         path: '/quiz',

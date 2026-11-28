@@ -10,6 +10,7 @@ import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'summary_screen.dart';
 
 const maxPhotos = 6;
@@ -18,7 +19,8 @@ class StudyEndArgs {
   final String sessionId;
   final int durationMs;
   final int startTime;
-  const StudyEndArgs({required this.sessionId, required this.durationMs, required this.startTime});
+  final LearningContract? contract;
+  const StudyEndArgs({required this.sessionId, required this.durationMs, required this.startTime, this.contract});
 }
 
 enum _Stage { end, later, note }
@@ -37,12 +39,44 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
   bool _isPublic = false;
   List<String> _photos = [];
 
+  // Learning-contract self-check.
+  LearningContract? get _contract => widget.args.contract;
+  int _done = 0; // completed count (when the contract has a target)
+  int _percent = 0; // fulfilment when there is no target
+  int _focus = 0; // 1..5, 0 = not rated
+  bool _evaluated = false;
+  bool _contractSaved = false;
+
+  int get _fulfilment {
+    final c = _contract;
+    if (c == null) return 0;
+    final t = c.targetCount;
+    if (t != null && t > 0) return (_done * 100 / t).round().clamp(0, 100);
+    return _percent;
+  }
+
+  Future<void> _saveContract() async {
+    final c = _contract;
+    if (c == null || !_evaluated || _contractSaved) return;
+    _contractSaved = true;
+    await saveContract(
+      widget.args.sessionId,
+      c.evaluate(
+        completedCount: c.targetCount != null ? _done : null,
+        fulfillment: _fulfilment,
+        focusRating: _focus == 0 ? null : _focus,
+      ),
+    );
+  }
+
   DateTime get _start => DateTime.fromMillisecondsSinceEpoch(widget.args.startTime);
 
   @override
   void initState() {
     super.initState();
     _note.addListener(() => setState(() {}));
+    final sub = widget.args.contract?.subject;
+    if (sub != null) _subject.text = sub;
   }
 
   @override
@@ -60,6 +94,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         startTime: widget.args.startTime,
         durationMs: widget.args.durationMs,
         photoUris: _photos,
+        subject: _contract?.subject,
       );
     } catch (e) {
       debugPrint('failed to save pending session: $e');
@@ -101,6 +136,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         if (_stage == _Stage.note) {
           setState(() => _stage = _Stage.end);
         } else {
+          _saveContract();
           context.go('/');
         }
       },
@@ -205,6 +241,10 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
           SizedBox(width: rs(12)),
           _statCard(rs, colors, '시작 시각', formatClock(_start)),
         ]),
+        if (_contract != null) ...[
+          SizedBox(height: rs(16)),
+          FadeSlideIn(index: 1, child: _buildContractCheck(rs, colors)),
+        ],
         SizedBox(height: rs(28)),
         Text('지금 바로 정리하시겠어요?',
             style: TextStyle(fontSize: rs(13), color: colors.textFaint, fontWeight: FontWeight.w500)),
@@ -215,7 +255,10 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
             icon: 'book-outline',
             label: '정리하기',
             desc: '복습 노트 & AI 요약',
-            onTap: () => setState(() => _stage = _Stage.note),
+            onTap: () {
+              _saveContract();
+              setState(() => _stage = _Stage.note);
+            },
           ),
           SizedBox(width: rs(12)),
           choice(
@@ -225,10 +268,172 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
             desc: '알림으로 나중에 안내',
             onTap: () {
               _savePending();
+              _saveContract();
               setState(() => _stage = _Stage.later);
             },
           ),
         ]),
+      ]),
+    );
+  }
+
+  Widget _buildContractCheck(Rs rs, ThemePalette colors) {
+    final c = _contract!;
+    final pct = _fulfilment;
+    final hasTarget = (c.targetCount ?? 0) > 0;
+    final label = TextStyle(fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w700, letterSpacing: 0.5);
+    void touch(VoidCallback f) => setState(() {
+          f();
+          _evaluated = true;
+          _contractSaved = false;
+        });
+
+    final String verdict;
+    if (!_evaluated) {
+      verdict = '얼마나 지켰는지 알려주세요';
+    } else if (pct >= 100) {
+      verdict = '계약 완수! 약속을 모두 지켰어요';
+    } else if (pct >= 70) {
+      verdict = '계약의 $pct%를 지켰어요. 거의 다 왔어요';
+    } else if (pct > 0) {
+      verdict = '계약의 $pct%를 지켰어요';
+    } else {
+      verdict = '이번엔 시작하지 못했어요. 다음엔 목표를 작게 잡아봐요';
+    }
+
+    return Container(
+      padding: EdgeInsets.all(rs(18)),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(rs(20)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          AppIcon('contract', size: rs(16), color: colors.primary),
+          SizedBox(width: rs(6)),
+          Text('학습 계약 평가', style: label),
+          const Spacer(),
+          if ((c.subject ?? '').isNotEmpty)
+            Text(c.subject!, style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w700, color: colors.primary)),
+        ]),
+        SizedBox(height: rs(8)),
+        Text(c.objective,
+            style: TextStyle(fontSize: rs(17), fontWeight: FontWeight.w800, color: colors.text, height: 1.3)),
+        if (c.estimatedMs != null) ...[
+          SizedBox(height: rs(4)),
+          Text('예상 ${formatHmCoarse(c.estimatedMs!)} · 실제 ${formatHmCoarse(widget.args.durationMs)}',
+              style: TextStyle(fontSize: rs(12), color: colors.textFaint)),
+        ],
+        SizedBox(height: rs(16)),
+        Row(children: [
+          SizedBox(
+            width: rs(84),
+            height: rs(84),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: pct / 100),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, __) => CustomPaint(
+                painter: RingPainter(
+                  progress: v,
+                  track: colors.border,
+                  color: pct >= 100 ? colors.primaryDark : colors.primary,
+                  strokeWidth: rs(7),
+                  radius: rs(84) / 2 - rs(5),
+                ),
+                child: Center(
+                  child: Text('${(v * 100).round()}%',
+                      style: TextStyle(fontSize: rs(17), fontWeight: FontWeight.w800, color: colors.text)),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: rs(16)),
+          Expanded(
+            child: hasTarget
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('완료한 ${c.unit ?? '개수'}', style: label),
+                    SizedBox(height: rs(6)),
+                    Row(children: [
+                      _RoundBtn(icon: 'remove', onTap: _done == 0 ? null : () => touch(() => _done--)),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                                text: '$_done',
+                                style: TextStyle(fontSize: rs(24), fontWeight: FontWeight.w800, color: colors.text)),
+                            TextSpan(
+                                text: ' / ${c.targetCount}',
+                                style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w600, color: colors.textFaint)),
+                          ]),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      _RoundBtn(icon: 'add', onTap: () => touch(() => _done++)),
+                    ]),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('달성도', style: label),
+                    SizedBox(height: rs(8)),
+                    Wrap(spacing: rs(6), runSpacing: rs(6), children: [
+                      for (final v in const [0, 25, 50, 75, 100])
+                        Tap(
+                          activeOpacity: 0.85,
+                          onTap: () => touch(() => _percent = v),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: EdgeInsets.symmetric(horizontal: rs(10), vertical: rs(7)),
+                            decoration: BoxDecoration(
+                              color: _evaluated && _percent == v ? colors.primary : colors.bg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text('$v%',
+                                style: TextStyle(
+                                    fontSize: rs(12),
+                                    fontWeight: FontWeight.w700,
+                                    color: _evaluated && _percent == v ? colors.onPrimary : colors.textMuted)),
+                          ),
+                        ),
+                    ]),
+                  ]),
+          ),
+        ]),
+        SizedBox(height: rs(14)),
+        Row(children: [
+          Text('집중도', style: label),
+          SizedBox(width: rs(10)),
+          for (var i = 1; i <= 5; i++)
+            GestureDetector(
+              onTap: () => touch(() => _focus = i),
+              child: Padding(
+                padding: EdgeInsets.only(right: rs(2)),
+                child: AnimatedScale(
+                  scale: _focus >= i ? 1.1 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  child: AppIcon(_focus >= i ? 'star' : 'star-border',
+                      size: rs(24), color: _focus >= i ? colors.warning : colors.textFaint),
+                ),
+              ),
+            ),
+        ]),
+        SizedBox(height: rs(12)),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: Container(
+            key: ValueKey(verdict),
+            padding: EdgeInsets.symmetric(horizontal: rs(12), vertical: rs(10)),
+            decoration: BoxDecoration(
+              color: pct >= 100 && _evaluated ? colors.primary : colors.primarySoft,
+              borderRadius: BorderRadius.circular(rs(12)),
+            ),
+            child: Text(verdict,
+                style: TextStyle(
+                    fontSize: rs(13),
+                    fontWeight: FontWeight.w700,
+                    color: pct >= 100 && _evaluated ? colors.onPrimary : colors.primary)),
+          ),
+        ),
       ]),
     );
   }
@@ -440,6 +645,32 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
           child: _PrimaryButton(label: 'AI로 요약하기', onTap: hasNote ? _toSummary : null, shadow: hasNote),
         ),
       ]),
+    );
+  }
+}
+
+class _RoundBtn extends StatelessWidget {
+  final String icon;
+  final VoidCallback? onTap;
+  const _RoundBtn({required this.icon, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    return Tap(
+      activeOpacity: 0.8,
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 160),
+        opacity: onTap == null ? 0.35 : 1,
+        child: Container(
+          width: rs(34),
+          height: rs(34),
+          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: AppIcon(icon, size: rs(18), color: colors.primary),
+        ),
+      ),
     );
   }
 }

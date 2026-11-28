@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 import '../router.dart';
 import '../services/active_session.dart';
 import '../services/stats.dart';
+import '../services/insights.dart';
 import '../services/storage.dart';
+import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
@@ -16,6 +18,7 @@ import '../widgets/duration_picker.dart';
 import '../widgets/login_required.dart';
 import '../widgets/motion.dart';
 import 'focus_screen.dart';
+import 'ghost_screen.dart';
 
 const dailyGoalMs = 3 * 60 * 60 * 1000; // 3 hours
 
@@ -31,8 +34,9 @@ class _StudyStats {
   final int weekMs;
   final int streakDays;
   final List<(String, int)> recent;
-  const _StudyStats(this.todayMs, this.weekMs, this.streakDays, this.recent);
-  static const empty = _StudyStats(0, 0, 0, []);
+  final List<Session> sessions;
+  const _StudyStats(this.todayMs, this.weekMs, this.streakDays, this.recent, this.sessions);
+  static const empty = _StudyStats(0, 0, 0, [], []);
 }
 
 /// hooks/useStudyStats.ts
@@ -68,7 +72,7 @@ Future<_StudyStats> _computeStats() async {
 
   final days = daily.keys.toList()..sort((a, b) => b.compareTo(a));
   final recent = days.take(3).map((d) => (label(d), daily[d]!)).toList();
-  return _StudyStats(todayMs, weekMs, streak, recent);
+  return _StudyStats(todayMs, weekMs, streak, recent, sessions);
 }
 
 class HomeScreen extends StatefulWidget {
@@ -115,10 +119,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
       if (await showLoginRequired(context) && mounted) context.go('/profile');
       return;
     }
-    final result = await showAppSheet<(FocusMode, int)>(
+    final result = await showAppSheet<StartChoice>(
       context,
       barrier: const Color.fromRGBO(0, 0, 0, 0.4),
-      builder: (_) => const _StartSessionSheet(),
+      builder: (_) => _StartSessionSheet(recentSubjects: recentSubjects(_stats.sessions)),
     );
     if (result == null || !mounted) return;
     context.push(
@@ -127,6 +131,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
         sessionId: DateTime.now().millisecondsSinceEpoch.toString(),
         mode: result.$1,
         targetMs: result.$1 == FocusMode.timer ? result.$2 : null,
+        contract: result.$3,
       ),
     );
   }
@@ -289,6 +294,19 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                 ),
               ),
 
+              // Ghost Mode: you vs. past you
+              Padding(
+                padding: EdgeInsets.only(bottom: rs(16)),
+                child: GhostMiniCard(
+                  sessions: st.sessions,
+                  loading: _loading,
+                  onTap: () async {
+                    await context.push('/ghost');
+                    if (mounted) _load();
+                  },
+                ),
+              ),
+
               // Week + streak
               Padding(
                 padding: EdgeInsets.only(bottom: rs(16)),
@@ -363,7 +381,31 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                   children: [
                     Padding(
                       padding: EdgeInsets.only(bottom: rs(8)),
-                      child: Text('최근 세션', style: smallTitle()),
+                      child: Row(
+                        children: [
+                          Text('최근 세션', style: smallTitle()),
+                          const Spacer(),
+                          Tap(
+                            onTap: () => context.push('/replay'),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppIcon('replay', size: rs(14), color: colors.primary),
+                                SizedBox(width: rs(4)),
+                                Text(
+                                  '리플레이',
+                                  style: TextStyle(
+                                    fontSize: rs(12),
+                                    fontWeight: FontWeight.w700,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                                AppIcon('chevron-forward', size: rs(14), color: colors.primary),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     if (_loading || st.recent.isEmpty)
                       Padding(
@@ -420,10 +462,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
   }
 }
 
-// ─── Start-session sheet (stopwatch / timer) ───────────────────────────────
+// ─── Start-session sheet (stopwatch / timer + learning contract) ───────────
+
+typedef StartChoice = (FocusMode, int, LearningContract?);
+
+const _units = ['문제', '페이지', '개념', '강의'];
+const _estimates = [30, 45, 60, 90, 120];
 
 class _StartSessionSheet extends StatefulWidget {
-  const _StartSessionSheet();
+  final List<String> recentSubjects;
+  const _StartSessionSheet({this.recentSubjects = const []});
   @override
   State<_StartSessionSheet> createState() => _StartSessionSheetState();
 }
@@ -433,15 +481,50 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
   int _h = 0, _m = 0, _s = 0;
   static const _minTimerMs = 60 * 1000;
 
+  bool _contractOn = false;
+  final _subject = TextEditingController();
+  final _objective = TextEditingController();
+  int _count = 0;
+  String _unit = _units.first;
+  int _estMin = 60;
+
   int get _totalMs => (_h * 3600 + _m * 60 + _s) * 1000;
+
+  @override
+  void initState() {
+    super.initState();
+    _objective.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _subject.dispose();
+    _objective.dispose();
+    super.dispose();
+  }
+
+  LearningContract? _contract() {
+    if (!_contractOn) return null;
+    final sub = _subject.text.trim();
+    return LearningContract(
+      objective: _objective.text.trim(),
+      subject: sub.isEmpty ? null : sub,
+      targetCount: _count > 0 ? _count : null,
+      unit: _count > 0 ? _unit : null,
+      estimatedMs: _mode == FocusMode.timer ? _totalMs : _estMin * 60000,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
     final colors = context.colors;
-    final canStart = _mode == FocusMode.stopwatch || _totalMs > _minTimerMs;
+    final timeOk = _mode == FocusMode.stopwatch || _totalMs > _minTimerMs;
+    final contractOk = !_contractOn || _objective.text.trim().isNotEmpty;
+    final canStart = timeOk && contractOk;
 
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -481,47 +564,62 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
               ],
             ),
           ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 320),
+            curve: kMotionCurve,
+            alignment: Alignment.topCenter,
+            child: _mode != FocusMode.timer
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: EdgeInsets.only(top: rs(20)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '시간 설정',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: rs(11),
+                            color: colors.textFaint,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        SizedBox(height: rs(8)),
+                        TimeWheelPicker(
+                          hours: _h,
+                          minutes: _m,
+                          seconds: _s,
+                          rs: rs,
+                          onChanged: (h, m, s) => setState(() {
+                            _h = h;
+                            _m = m;
+                            _s = s;
+                          }),
+                        ),
+                        if (_totalMs > 0 && _totalMs < _minTimerMs)
+                          Padding(
+                            padding: EdgeInsets.only(top: rs(8)),
+                            child: Text(
+                              '최소 1분 이상 설정해주세요',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: rs(12), color: colors.danger),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+          SizedBox(height: rs(16)),
+          _buildContract(rs, colors),
           SizedBox(height: rs(20)),
-          if (_mode == FocusMode.timer) ...[
-            Text(
-              '시간 설정',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: rs(11),
-                color: colors.textFaint,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
-            ),
-            SizedBox(height: rs(8)),
-            TimeWheelPicker(
-              hours: _h,
-              minutes: _m,
-              seconds: _s,
-              rs: rs,
-              onChanged: (h, m, s) => setState(() {
-                _h = h;
-                _m = m;
-                _s = s;
-              }),
-            ),
-            if (_totalMs > 0 && _totalMs < _minTimerMs)
-              Padding(
-                padding: EdgeInsets.only(top: rs(8)),
-                child: Text(
-                  '최소 1분 이상 설정해주세요',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: rs(12), color: colors.danger),
-                ),
-              ),
-          ],
-          SizedBox(height: rs(20)),
-          Opacity(
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
             opacity: canStart ? 1 : 0.4,
             child: Tap(
               activeOpacity: 0.85,
               onTap: canStart
-                  ? () => Navigator.of(context).pop((_mode, _totalMs))
+                  ? () => Navigator.of(context).pop<StartChoice>((_mode, _totalMs, _contract()))
                   : null,
               child: Container(
                 padding: EdgeInsets.symmetric(vertical: rs(16)),
@@ -531,7 +629,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
                   borderRadius: BorderRadius.circular(rs(20)),
                 ),
                 child: Text(
-                  '시작하기',
+                  _contractOn ? '계약하고 시작하기' : '시작하기',
                   style: TextStyle(
                     color: colors.onPrimary,
                     fontWeight: FontWeight.w800,
@@ -542,6 +640,299 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildContract(Rs rs, ThemePalette colors) {
+    final label = TextStyle(
+      fontSize: rs(11),
+      color: colors.textFaint,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.5,
+    );
+    InputDecoration deco(String hint) => InputDecoration(
+      isCollapsed: true,
+      border: InputBorder.none,
+      counterText: '',
+      hintText: hint,
+      hintStyle: TextStyle(color: colors.textFaint, fontWeight: FontWeight.w500),
+    );
+    Widget field(TextEditingController c, String hint, int max) => Container(
+      padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(13)),
+      decoration: BoxDecoration(
+        color: colors.bg,
+        borderRadius: BorderRadius.circular(rs(12)),
+      ),
+      child: TextField(
+        controller: c,
+        maxLength: max,
+        style: TextStyle(fontSize: rs(14), color: colors.text, fontWeight: FontWeight.w600),
+        decoration: deco(hint),
+      ),
+    );
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 280),
+      curve: kMotionCurve,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(rs(18)),
+        border: Border.all(
+          color: _contractOn ? colors.primary.withValues(alpha: 0.5) : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Tap(
+            activeOpacity: 0.9,
+            onTap: () => setState(() => _contractOn = !_contractOn),
+            child: Padding(
+              padding: EdgeInsets.all(rs(14)),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 280),
+                    width: rs(40),
+                    height: rs(40),
+                    decoration: BoxDecoration(
+                      color: _contractOn ? colors.primary : colors.primarySoft,
+                      borderRadius: BorderRadius.circular(rs(12)),
+                    ),
+                    alignment: Alignment.center,
+                    child: AppIcon(
+                      'contract',
+                      size: rs(20),
+                      color: _contractOn ? colors.onPrimary : colors.primary,
+                    ),
+                  ),
+                  SizedBox(width: rs(12)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '학습 계약',
+                          style: TextStyle(
+                            fontSize: rs(15),
+                            fontWeight: FontWeight.w800,
+                            color: colors.text,
+                          ),
+                        ),
+                        SizedBox(height: rs(2)),
+                        Text(
+                          '시간보다 무엇을 해낼지 먼저 약속해요',
+                          style: TextStyle(fontSize: rs(12), color: colors.textFaint),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _Switch(on: _contractOn, rs: rs),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 340),
+            curve: kMotionCurve,
+            alignment: Alignment.topCenter,
+            child: !_contractOn
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: EdgeInsets.fromLTRB(rs(14), 0, rs(14), rs(16)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('과목', style: label),
+                        SizedBox(height: rs(8)),
+                        field(_subject, '예: 수학', 20),
+                        if (widget.recentSubjects.isNotEmpty) ...[
+                          SizedBox(height: rs(8)),
+                          Wrap(
+                            spacing: rs(6),
+                            runSpacing: rs(6),
+                            children: [
+                              for (final sub in widget.recentSubjects)
+                                _Chip(
+                                  label: sub,
+                                  selected: _subject.text.trim() == sub,
+                                  onTap: () => setState(() => _subject.text = sub),
+                                ),
+                            ],
+                          ),
+                        ],
+                        SizedBox(height: rs(14)),
+                        Text('목표', style: label),
+                        SizedBox(height: rs(8)),
+                        field(_objective, '예: 확률 문제 20개 풀기', 40),
+                        SizedBox(height: rs(14)),
+                        Text('목표량 (선택)', style: label),
+                        SizedBox(height: rs(8)),
+                        Row(
+                          children: [
+                            _StepButton(
+                              icon: 'remove',
+                              onTap: _count == 0 ? null : () => setState(() => _count = (_count - (_count > 10 ? 5 : 1)).clamp(0, 999)),
+                            ),
+                            SizedBox(
+                              width: rs(64),
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+                                child: Text(
+                                  _count == 0 ? '—' : '$_count',
+                                  key: ValueKey(_count),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: rs(20),
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.text,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _StepButton(
+                              icon: 'add',
+                              onTap: () => setState(() => _count = (_count + (_count >= 10 ? 5 : 1)).clamp(0, 999)),
+                            ),
+                            SizedBox(width: rs(10)),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (final u in _units)
+                                      Padding(
+                                        padding: EdgeInsets.only(right: rs(6)),
+                                        child: _Chip(
+                                          label: u,
+                                          selected: _unit == u && _count > 0,
+                                          onTap: () => setState(() {
+                                            _unit = u;
+                                            if (_count == 0) _count = 10;
+                                          }),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: rs(14)),
+                        Text('예상 시간', style: label),
+                        SizedBox(height: rs(8)),
+                        if (_mode == FocusMode.timer)
+                          Text(
+                            _totalMs > 0 ? '타이머 시간(${formatMs(_totalMs)})으로 약속해요' : '위에서 타이머 시간을 정해주세요',
+                            style: TextStyle(fontSize: rs(13), color: colors.textMuted),
+                          )
+                        else
+                          Wrap(
+                            spacing: rs(6),
+                            runSpacing: rs(6),
+                            children: [
+                              for (final e in _estimates)
+                                _Chip(
+                                  label: e < 60 ? '$e분' : (e % 60 == 0 ? '${e ~/ 60}시간' : '${e ~/ 60}시간 ${e % 60}분'),
+                                  selected: _estMin == e,
+                                  onTap: () => setState(() => _estMin = e),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Switch extends StatelessWidget {
+  final bool on;
+  final Rs rs;
+  const _Switch({required this.on, required this.rs});
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      width: rs(46),
+      height: rs(28),
+      padding: EdgeInsets.all(rs(3)),
+      decoration: BoxDecoration(
+        color: on ? colors.primary : colors.border,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        width: rs(22),
+        height: rs(22),
+        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Chip({required this.label, required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    return Tap(
+      activeOpacity: 0.85,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.symmetric(horizontal: rs(12), vertical: rs(8)),
+        decoration: BoxDecoration(
+          color: selected ? colors.primary : colors.bg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: rs(12),
+            fontWeight: FontWeight.w700,
+            color: selected ? colors.onPrimary : colors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  final String icon;
+  final VoidCallback? onTap;
+  const _StepButton({required this.icon, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final rs = Rs.of(context);
+    final colors = context.colors;
+    return Tap(
+      activeOpacity: 0.8,
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 160),
+        opacity: onTap == null ? 0.35 : 1,
+        child: Container(
+          width: rs(36),
+          height: rs(36),
+          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: AppIcon(icon, size: rs(18), color: colors.primary),
+        ),
       ),
     );
   }
