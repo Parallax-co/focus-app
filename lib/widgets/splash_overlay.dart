@@ -66,13 +66,6 @@ class _SplashOverlayState extends State<SplashOverlay>
   // Exit: circular reveal + content lifts away.
   late final _exit = _iv(0.80, 1.0, Curves.easeInOutCubic);
 
-  static const _icons = [
-    Icons.timer_rounded,
-    Icons.menu_book_rounded,
-    Icons.auto_awesome_rounded,
-    Icons.check_rounded,
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -106,14 +99,6 @@ class _SplashOverlayState extends State<SplashOverlay>
     _c.dispose();
     _drift.dispose();
     super.dispose();
-  }
-
-  int get _iconIndex {
-    final r = _ring.value;
-    if (r >= 0.999) return 3;
-    if (r > 0.62) return 2;
-    if (r > 0.30) return 1;
-    return 0;
   }
 
   @override
@@ -199,7 +184,7 @@ class _SplashOverlayState extends State<SplashOverlay>
                     height: markSize,
                     child: CustomPaint(
                       painter: _RingPainter(_ring.value),
-                      child: Center(child: _iconBadge()),
+                      child: Center(child: _moon()),
                     ),
                   ),
                 ),
@@ -245,49 +230,14 @@ class _SplashOverlayState extends State<SplashOverlay>
     );
   }
 
-  Widget _iconBadge() {
-    final done = _iconIndex == 3;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeOutCubic,
+  // Hand-drawn moon that waxes from a thin crescent to full as the ring
+  // closes: the session "filling up".
+  Widget _moon() {
+    return SizedBox(
       width: 84,
       height: 84,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: done
-              ? const [Color(0xFF7FA0E6), Color(0xFF3A5DB0)]
-              : const [Color(0xFF2A4A9E), Color(0xFF16306F)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _accent.withValues(alpha: done ? 0.55 : 0.25),
-            blurRadius: done ? 36 : 20,
-          ),
-        ],
-      ),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 280),
-        switchInCurve: Curves.easeOutBack,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: ScaleTransition(
-            scale: Tween(begin: 0.4, end: 1.0).animate(anim),
-            child: RotationTransition(
-              turns: Tween(begin: -0.12, end: 0.0).animate(anim),
-              child: child,
-            ),
-          ),
-        ),
-        child: Icon(
-          _icons[_iconIndex],
-          key: ValueKey(_iconIndex),
-          size: 40,
-          color: wordmarkColor,
-        ),
+      child: CustomPaint(
+        painter: _MoonPainter(phase: 0.06 + 0.94 * _ring.value),
       ),
     );
   }
@@ -538,6 +488,91 @@ class _NightSkyPainter extends CustomPainter {
   @override
   bool shouldRepaint(_NightSkyPainter old) =>
       old.drift != drift || old.progress != progress || old.reveal != reveal;
+}
+
+/// A moon at [phase] 0 (new) .. 1 (full), lit from the right, with a faint
+/// earthshine on the dark side, soft craters and a halo that grows as it fills.
+class _MoonPainter extends CustomPainter {
+  final double phase;
+  _MoonPainter({required this.phase});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 6;
+    final disc = Rect.fromCircle(center: c, radius: r);
+
+    // Halo.
+    canvas.drawCircle(
+      c,
+      r + 4,
+      Paint()
+        ..color = const Color(
+          0xFFCFDCFF,
+        ).withValues(alpha: 0.10 + 0.40 * phase * phase)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 + 18 * phase),
+    );
+
+    // Earthshine: the unlit disc, just visible against the sky.
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF1B2B55));
+
+    // Lit region: right limb, then back up along the terminator.
+    final k = 1 - 2 * phase; // 1 = new, -1 = full
+    final lit = Path()..moveTo(c.dx, c.dy - r);
+    lit.arcTo(disc, -math.pi / 2, math.pi, false);
+    const steps = 48;
+    for (var i = 0; i <= steps; i++) {
+      final a = math.pi / 2 - math.pi * i / steps; // bottom -> top
+      lit.lineTo(c.dx + k * r * math.cos(a), c.dy + r * math.sin(a));
+    }
+    lit.close();
+
+    canvas.save();
+    canvas.clipPath(lit);
+    canvas.drawRect(
+      disc,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0.35, -0.35),
+          radius: 1.0,
+          colors: [Color(0xFFF7F9FF), Color(0xFFD5DFF5), Color(0xFFAEBEE2)],
+          stops: [0.0, 0.6, 1.0],
+        ).createShader(disc),
+    );
+    // Craters / maria: soft, irregular patches.
+    final mare = Paint()
+      ..color = const Color(0xFF8EA0C8).withValues(alpha: 0.30)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+    for (final m in const [
+      [0.28, -0.30, 0.20],
+      [-0.25, -0.05, 0.26],
+      [0.12, 0.32, 0.16],
+      [0.45, 0.10, 0.10],
+      [-0.05, -0.55, 0.09],
+    ]) {
+      canvas.drawCircle(c + Offset(m[0] * r, m[1] * r), m[2] * r, mare);
+    }
+    final pit = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = const Color(0xFF7F92BE).withValues(alpha: 0.45);
+    canvas.drawCircle(c + Offset(0.55 * r, -0.45 * r), 0.06 * r, pit);
+    canvas.drawCircle(c + Offset(-0.45 * r, 0.45 * r), 0.08 * r, pit);
+    canvas.restore();
+
+    // Fine rim so the edge reads crisply.
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = Colors.white.withValues(alpha: 0.12),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MoonPainter old) => old.phase != phase;
 }
 
 /// Focus ring: faint full track plus a bright gradient arc with a glowing tip.
