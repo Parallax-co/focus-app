@@ -14,6 +14,7 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/orbi.dart';
 
 String _signed(int ms) {
   if (ms.abs() < 60000) return '±0m';
@@ -25,6 +26,27 @@ String _verdict(GhostRace r) {
   if (r.ghostEmpty) return '과거의 나는 아직 출발 전이에요';
   if (r.diffMs.abs() < 60000) return '과거의 나와 나란히 달리는 중';
   return r.ahead ? '과거의 나보다 앞서는 중' : '과거의 나를 쫓는 중';
+}
+
+/// How Orbi reacts to the race: proud on records, happy when ahead,
+/// focused while chasing, tired late at night.
+(OrbiMood, OrbiActivity) ghostOrbi(GhostRace r, PersonalRecords rec, {DateTime? now}) {
+  final h = (now ?? DateTime.now()).hour;
+  final late = h >= 23 || h < 5;
+  if (!r.ghostEmpty && r.ghostTotalMs > 0 && r.youMs >= r.ghostTotalMs) {
+    return (OrbiMood.proud, OrbiActivity.achieving);
+  }
+  if (rec.todayMs >= 30 * 60000 && rec.todayMs >= rec.bestDayMs) {
+    return (OrbiMood.proud, OrbiActivity.none);
+  }
+  if (late && !r.ahead) return (OrbiMood.tired, OrbiActivity.none);
+  if (r.ghostEmpty) {
+    return r.youMs == 0 ? (OrbiMood.normal, OrbiActivity.planning) : (OrbiMood.happy, OrbiActivity.studying);
+  }
+  if (r.diffMs.abs() < 60000) return (OrbiMood.focused, OrbiActivity.studying);
+  if (r.ahead) return (OrbiMood.happy, OrbiActivity.none);
+  if (r.youMs == 0) return (OrbiMood.surprised, OrbiActivity.none);
+  return (OrbiMood.focused, OrbiActivity.studying);
 }
 
 class GhostScreen extends StatefulWidget {
@@ -102,7 +124,10 @@ class _GhostScreenState extends State<GhostScreen> {
                       key: ValueKey('${_period.name}-$_challenge'),
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FadeSlideIn(index: 1, child: _RaceHero(race: race, challenge: _challenge)),
+                        FadeSlideIn(
+                          index: 1,
+                          child: _RaceHero(race: race, challenge: _challenge, orbi: ghostOrbi(race, records)),
+                        ),
                         SizedBox(height: rs(14)),
                         FadeSlideIn(index: 2, child: _RaceChartCard(race: race)),
                         SizedBox(height: rs(14)),
@@ -225,7 +250,8 @@ class SegmentedControl<T> extends StatelessWidget {
 class _RaceHero extends StatelessWidget {
   final GhostRace race;
   final int challenge;
-  const _RaceHero({required this.race, required this.challenge});
+  final (OrbiMood, OrbiActivity) orbi;
+  const _RaceHero({required this.race, required this.challenge, required this.orbi});
 
   @override
   Widget build(BuildContext context) {
@@ -249,25 +275,35 @@ class _RaceHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            AppIcon('ghost', size: rs(16), color: onPrimaryAlpha(0.7)),
-            SizedBox(width: rs(6)),
-            Text('YOU vs. PAST YOU',
-                style: TextStyle(
-                    fontSize: rs(11), fontWeight: FontWeight.w700, letterSpacing: 1.2, color: onPrimaryAlpha(0.7))),
-          ]),
-          SizedBox(height: rs(10)),
-          Text(_verdict(race), style: TextStyle(fontSize: rs(14), color: onPrimaryAlpha(0.8))),
-          SizedBox(height: rs(2)),
-          if (race.ghostEmpty)
-            Text(formatHmCoarse(race.youMs),
-                style: TextStyle(fontSize: rs(36).clamp(0, 44), fontWeight: FontWeight.w800, color: on))
-          else
-            CountUp(
-              value: race.diffMs,
-              format: (v) => _signed(v.round()),
-              style: TextStyle(fontSize: rs(36).clamp(0, 44), fontWeight: FontWeight.w800, color: on),
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  AppIcon('ghost', size: rs(16), color: onPrimaryAlpha(0.7)),
+                  SizedBox(width: rs(6)),
+                  Text('YOU vs. PAST YOU',
+                      style: TextStyle(
+                          fontSize: rs(11), fontWeight: FontWeight.w700, letterSpacing: 1.2, color: onPrimaryAlpha(0.7))),
+                ]),
+                SizedBox(height: rs(10)),
+                Text(_verdict(race), style: TextStyle(fontSize: rs(14), color: onPrimaryAlpha(0.8))),
+                SizedBox(height: rs(2)),
+                if (race.ghostEmpty)
+                  Text(formatHmCoarse(race.youMs),
+                      style: TextStyle(fontSize: rs(36).clamp(0, 44), fontWeight: FontWeight.w800, color: on))
+                else
+                  CountUp(
+                    value: race.diffMs,
+                    format: (v) => _signed(v.round()),
+                    style: TextStyle(fontSize: rs(36).clamp(0, 44), fontWeight: FontWeight.w800, color: on),
+                  ),
+              ]),
             ),
+            Transform.translate(
+              offset: Offset(rs(6), -rs(4)),
+              child: Orbi(size: rs(104), mood: orbi.$1, activity: orbi.$2, onDark: true, delay: const Duration(milliseconds: 180)),
+            ),
+          ]),
           SizedBox(height: rs(18)),
           _Lane(
             name: '나 · ${race.youLabel}',

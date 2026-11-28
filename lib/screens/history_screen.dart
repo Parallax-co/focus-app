@@ -12,6 +12,7 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/orbi.dart';
 import 'history_stats_screen.dart';
 import 'quiz_screen.dart';
 
@@ -209,41 +210,14 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
 
             if (groups.isEmpty)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: rs(56)),
-                child: Column(
-                  children: [
-                    Container(
-                      width: rs(64),
-                      height: rs(64),
-                      decoration: BoxDecoration(
-                        color: colors.primarySoft,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: AppIcon(
-                        q.isNotEmpty ? 'search-outline' : 'history',
-                        size: rs(28),
-                        color: colors.primary,
-                      ),
-                    ),
-                    SizedBox(height: rs(14)),
-                    Text(
-                      q.isNotEmpty ? '검색 결과가 없어요' : '아직 기록이 없어요',
-                      style: TextStyle(
-                        fontSize: rs(15),
-                        fontWeight: FontWeight.w700,
-                        color: colors.text,
-                      ),
-                    ),
-                    SizedBox(height: rs(4)),
-                    Text(
-                      q.isNotEmpty ? '다른 단어로 검색해보세요' : '집중 세션을 끝내면 여기에 쌓여요',
-                      style: TextStyle(
-                        fontSize: rs(13),
-                        color: colors.textFaint,
-                      ),
-                    ),
-                  ],
+                padding: EdgeInsets.symmetric(vertical: rs(36)),
+                child: OrbiEmpty(
+                  key: ValueKey(q.isNotEmpty),
+                  mood: q.isNotEmpty ? OrbiMood.surprised : OrbiMood.normal,
+                  activity: q.isNotEmpty ? OrbiActivity.reviewing : OrbiActivity.planning,
+                  title: q.isNotEmpty ? '검색 결과가 없어요' : '아직 기록이 없어요',
+                  subtitle: q.isNotEmpty ? '다른 단어로 검색해보세요' : '집중 세션을 끝내면 여기에 쌓여요',
+                  size: 130,
                 ),
               )
             else

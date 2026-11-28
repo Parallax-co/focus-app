@@ -1,8 +1,9 @@
 // Animated launch splash, drawn over the first route.
 //
-// Timeline (~3s): the mark pops in, a focus ring sweeps around it while the
-// centre icon steps through timer → notes → AI → done, ripples fire when the
-// ring closes, the name rises in letter by letter, and finally the splash
+// Timeline (~3.4s): the mark pops in and Orbi rides the tip of the focus
+// ring as it sweeps round while the moon in the middle waxes to full.
+// Ripples fire when the ring closes, Orbi hops up onto the top of the ring
+// and waves as the name rises in letter by letter, and finally the splash
 // opens as a growing circular hole that reveals the app underneath.
 // Tap anywhere to skip straight to the reveal.
 import 'dart:math' as math;
@@ -13,6 +14,7 @@ import 'package:flutter/services.dart';
 
 import '../app_info.dart';
 import '../theme/themes.dart';
+import 'orbi.dart';
 
 // Fixed navy palette: the splash looks the same in light and dark mode and
 // matches the native launch background (#0A1228), so there's no flash.
@@ -22,7 +24,7 @@ const _skyHorizon = Color(0xFF1A2F66);
 const _accent = Color(0xFF6E92DC);
 const _accentBright = Color(0xFFA9C2F2);
 
-const _total = Duration(milliseconds: 3000);
+const _total = Duration(milliseconds: 3400);
 
 class SplashOverlay extends StatefulWidget {
   final VoidCallback onDone;
@@ -60,11 +62,13 @@ class _SplashOverlayState extends State<SplashOverlay>
   late final _ripple2 = _iv(0.56, 0.86, Curves.easeOutCubic);
   // "Done" bounce of the mark when the ring closes.
   late final _bump = _iv(0.48, 0.62);
-  // Name and tagline.
-  late final _word = _iv(0.22, 0.52);
-  late final _tag = _iv(0.42, 0.60, Curves.easeOutCubic);
+  // Orbi hops from the ring's tip up onto its top once it closes.
+  late final _hop = _iv(0.50, 0.62, Curves.easeOutCubic);
+  // Name and tagline (while Orbi waves).
+  late final _word = _iv(0.50, 0.72);
+  late final _tag = _iv(0.64, 0.78, Curves.easeOutCubic);
   // Exit: circular reveal + content lifts away.
-  late final _exit = _iv(0.80, 1.0, Curves.easeInOutCubic);
+  late final _exit = _iv(0.84, 1.0, Curves.easeInOutCubic);
 
   @override
   void initState() {
@@ -77,8 +81,8 @@ class _SplashOverlayState extends State<SplashOverlay>
   }
 
   void _skip() {
-    if (_c.value < 0.80) {
-      _c.value = 0.80;
+    if (_c.value < 0.84) {
+      _c.value = 0.84;
       _c.forward();
     }
   }
@@ -89,8 +93,8 @@ class _SplashOverlayState extends State<SplashOverlay>
     // Respect "remove animations": a short fade instead of the full show.
     if (MediaQuery.of(context).disableAnimations &&
         _c.isAnimating &&
-        _c.value < 0.8) {
-      _c.value = 0.8;
+        _c.value < 0.84) {
+      _c.value = 0.84;
     }
   }
 
@@ -172,6 +176,7 @@ class _SplashOverlayState extends State<SplashOverlay>
           height: 260,
           child: Stack(
             alignment: Alignment.center,
+            clipBehavior: Clip.none,
             children: [
               _rippleRing(_ripple1.value, markSize),
               _rippleRing(_ripple2.value, markSize),
@@ -189,6 +194,7 @@ class _SplashOverlayState extends State<SplashOverlay>
                   ),
                 ),
               ),
+              _orbi(markSize, _markIn.value * (1 + bump)),
             ],
           ),
         ),
@@ -211,6 +217,35 @@ class _SplashOverlayState extends State<SplashOverlay>
           ),
         ),
       ],
+    );
+  }
+
+  // Orbi rides the ring's glowing tip, then hops up and perches on top of
+  // the closed ring, growing a little and waving at the name.
+  Widget _orbi(double markSize, double scale) {
+    const ringR = 132.0 / 2 - 6;
+    final h = _hop.value;
+    final a = -math.pi / 2 + _ring.value * 2 * math.pi;
+    final ride = Offset(math.cos(a), math.sin(a)) * ringR * scale;
+    final perch = Offset(0, -(ringR + 42) * scale);
+    final arcLift = math.sin(h * math.pi) * 28;
+    final size = 52 + 34 * h;
+    // Orbi's body sits a little below the middle of its box; lift it so the
+    // body (not the box) follows the ring.
+    final pos = Offset.lerp(ride, perch, h)! - Offset(0, arcLift + size * 0.09);
+    final waving = _c.value >= 0.52;
+    return Opacity(
+      opacity: _markFade.value,
+      child: Transform.translate(
+        offset: pos,
+        child: Orbi(
+          size: size,
+          onDark: true,
+          mood: waving ? OrbiMood.happy : OrbiMood.focused,
+          activity: waving ? OrbiActivity.waving : OrbiActivity.none,
+          delay: const Duration(milliseconds: 180),
+        ),
+      ),
     );
   }
 

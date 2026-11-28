@@ -14,6 +14,7 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/orbi.dart';
 import 'ghost_screen.dart';
 
 String _hm(DateTime d) => '${two(d.hour)}:${two(d.minute)}';
@@ -282,20 +283,37 @@ class _RecapHero extends StatelessWidget {
             ),
         ]),
         SizedBox(height: rs(6)),
-        CountUp(
-          value: recap.totalMs,
-          format: (v) => formatHmCoarse(v.round()),
-          style: TextStyle(fontSize: rs(40).clamp(0, 48), fontWeight: FontWeight.w800, color: on),
-        ),
-        if (recap.previousTotalMs > 0 || recap.totalMs > 0)
-          Text(
-            recap.previousTotalMs == 0
-                ? '$prevName엔 기록이 없었어요'
-                : diff.abs() < 60000
-                    ? '$prevName와 비슷해요'
-                    : '$prevName보다 ${diff > 0 ? '+' : '−'}${formatHmCoarse(diff.abs())}',
-            style: TextStyle(fontSize: rs(13), color: onPrimaryAlpha(0.8), fontWeight: FontWeight.w600),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CountUp(
+                value: recap.totalMs,
+                format: (v) => formatHmCoarse(v.round()),
+                style: TextStyle(fontSize: rs(40).clamp(0, 48), fontWeight: FontWeight.w800, color: on),
+              ),
+              if (recap.previousTotalMs > 0 || recap.totalMs > 0)
+                Text(
+                  recap.previousTotalMs == 0
+                      ? '$prevName엔 기록이 없었어요'
+                      : diff.abs() < 60000
+                          ? '$prevName와 비슷해요'
+                          : '$prevName보다 ${diff > 0 ? '+' : '−'}${formatHmCoarse(diff.abs())}',
+                  style: TextStyle(fontSize: rs(13), color: onPrimaryAlpha(0.8), fontWeight: FontWeight.w600),
+                ),
+            ]),
           ),
+          if (!recap.isEmpty)
+            Transform.translate(
+              offset: Offset(rs(6), 0),
+              child: Orbi(
+                size: rs(92),
+                mood: _replayMood(recap),
+                activity: recap.milestones.isNotEmpty ? OrbiActivity.achieving : OrbiActivity.reviewing,
+                onDark: true,
+                delay: const Duration(milliseconds: 180),
+              ),
+            ),
+        ]),
         SizedBox(height: rs(16)),
         Container(height: 1, color: onPrimaryAlpha(0.12)),
         SizedBox(height: rs(14)),
@@ -314,6 +332,16 @@ class _RecapHero extends StatelessWidget {
   }
 }
 
+/// Proud on milestones, happy when up on the previous period, tired when
+/// well down, focused otherwise.
+OrbiMood _replayMood(StudyRecap r) {
+  if (r.milestones.isNotEmpty) return OrbiMood.proud;
+  final prev = r.previousTotalMs;
+  if (prev == 0 || r.totalMs - prev >= 60000) return OrbiMood.happy;
+  if (r.totalMs < prev * 0.6) return OrbiMood.tired;
+  return OrbiMood.focused;
+}
+
 class _Empty extends StatelessWidget {
   final ReplayPeriod period;
   const _Empty({required this.period});
@@ -322,28 +350,18 @@ class _Empty extends StatelessWidget {
     final rs = Rs.of(context);
     final colors = context.colors;
     return Container(
-      padding: EdgeInsets.symmetric(vertical: rs(40), horizontal: rs(20)),
+      padding: EdgeInsets.symmetric(vertical: rs(28), horizontal: rs(20)),
       decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
-      child: Column(children: [
-        Container(
-          width: rs(56),
-          height: rs(56),
-          decoration: BoxDecoration(color: colors.primarySoft, shape: BoxShape.circle),
-          alignment: Alignment.center,
-          child: AppIcon('replay', size: rs(26), color: colors.primary),
-        ),
-        SizedBox(height: rs(12)),
-        Text('리플레이할 기록이 없어요',
-            style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w700, color: colors.text)),
-        SizedBox(height: rs(4)),
-        Text('집중 세션을 끝내면 여기에 하루가 펼쳐져요',
-            style: TextStyle(fontSize: rs(13), color: colors.textFaint)),
-      ]),
+      child: const OrbiEmpty(
+        mood: OrbiMood.normal,
+        activity: OrbiActivity.resting,
+        title: '리플레이할 기록이 없어요',
+        subtitle: '집중 세션을 끝내면 여기에 하루가 펼쳐져요',
+      ),
     );
   }
 }
 
-/// Vertical day timeline: a line draws down while each session pops in.
 class _Timeline extends StatelessWidget {
   final List<Session> sessions;
   const _Timeline({required this.sessions});

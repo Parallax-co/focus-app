@@ -9,6 +9,7 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/orbi.dart';
 
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
@@ -422,11 +423,12 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
               label('내 친구 (${accepted.length})'),
               if (accepted.isEmpty)
                 Padding(
-                  padding: EdgeInsets.symmetric(vertical: rs(20)),
-                  child: Text(
-                    '아직 친구가 없어요',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: rs(13), color: colors.textFaint),
+                  padding: EdgeInsets.symmetric(vertical: rs(16)),
+                  child: const OrbiEmpty(
+                    mood: OrbiMood.happy,
+                    title: '아직 친구가 없어요',
+                    subtitle: '이메일로 친구를 추가하고 함께 공부해요',
+                    size: 104,
                   ),
                 )
               else

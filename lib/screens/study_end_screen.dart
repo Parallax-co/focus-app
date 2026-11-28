@@ -10,7 +10,9 @@ import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
+import '../services/insights.dart';
 import '../widgets/motion.dart';
+import '../widgets/orbi.dart';
 import 'summary_screen.dart';
 
 const maxPhotos = 6;
@@ -71,9 +73,47 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
 
   DateTime get _start => DateTime.fromMillisecondsSinceEpoch(widget.args.startTime);
 
+  /// A personal record this session just set, if any (e.g. "최장 세션 신기록!").
+  String? _record;
+
+  Future<void> _checkRecords() async {
+    final all = await getSessions();
+    final others = all.where((s) => s.id != widget.args.sessionId).toList();
+    if (others.isEmpty || !mounted) return;
+    final rec = personalRecords(others);
+    final d = widget.args.durationMs;
+    String? r;
+    if (d >= 10 * 60000 && d > rec.longestSessionMs) {
+      r = '최장 세션 신기록이에요!';
+    } else if (rec.bestDayMs > 0 && rec.todayMs + d > rec.bestDayMs && rec.todayMs <= rec.bestDayMs) {
+      r = '오늘이 최고의 하루가 됐어요!';
+    }
+    if (r != null) setState(() => _record = r);
+  }
+
+  /// Orbi's mood and line for this session: contract result first, then
+  /// records, then how late / how long it was.
+  (OrbiMood, OrbiActivity, String) get _orbi {
+    final d = widget.args.durationMs;
+    if (_contract != null && _evaluated) {
+      final pct = _fulfilment;
+      if (pct >= 100) return (OrbiMood.happy, OrbiActivity.achieving, '약속을 지켰어요! 멋져요');
+      if (pct >= 70) return (OrbiMood.happy, OrbiActivity.none, '거의 다 왔어요!');
+      if (pct > 0) return (OrbiMood.focused, OrbiActivity.none, '다음엔 조금만 더 해봐요');
+      return (OrbiMood.tired, OrbiActivity.none, '괜찮아요, 다음엔 작게 시작해요');
+    }
+    if (_record != null) return (OrbiMood.proud, OrbiActivity.achieving, _record!);
+    final h = DateTime.now().hour;
+    if (h >= 23 || h < 5) return (OrbiMood.tired, OrbiActivity.resting, '늦게까지 고생했어요. 푹 쉬어요');
+    if (d < 5 * 60000) return (OrbiMood.surprised, OrbiActivity.none, '짧아도 시작이 반이에요!');
+    if (d >= 50 * 60000) return (OrbiMood.proud, OrbiActivity.none, '${formatHmCoarse(d)} 집중, 대단해요!');
+    return (OrbiMood.happy, OrbiActivity.none, '오늘도 한 걸음 나아갔어요');
+  }
+
   @override
   void initState() {
     super.initState();
+    _checkRecords();
     _note.addListener(() => setState(() {}));
     final sub = widget.args.contract?.subject;
     if (sub != null) _subject.text = sub;
@@ -216,18 +256,13 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         Padding(
           padding: EdgeInsets.only(top: rs(24), bottom: rs(32)),
           child: Column(children: [
-            Container(
-              width: rs(80),
-              height: rs(80),
-              margin: EdgeInsets.only(bottom: rs(18)),
-              decoration: BoxDecoration(
-                color: colors.primary,
-                shape: BoxShape.circle,
-                boxShadow: primaryShadow(colors.primary, opacity: 0.25, blur: 12),
-              ),
-              alignment: Alignment.center,
-              child: AppIcon('checkmark', size: rs(36), color: colors.onPrimary),
+            FadeSlideIn(
+              index: 3,
+              child: OrbiBubble(_orbi.$3),
             ),
+            SizedBox(height: rs(2)),
+            Orbi(size: rs(150), mood: _orbi.$1, activity: _orbi.$2),
+            SizedBox(height: rs(10)),
             Text('공부 완료!',
                 style: TextStyle(fontSize: rs(28).clamp(0, 34), fontWeight: FontWeight.bold, color: colors.text)),
             SizedBox(height: rs(6)),
@@ -446,14 +481,8 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
       child: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: rs(24)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: rs(72),
-            height: rs(72),
-            margin: EdgeInsets.only(bottom: rs(18)),
-            decoration: BoxDecoration(color: colors.surface, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: AppIcon('notifications-outline', size: rs(32), color: colors.textMuted),
-          ),
+          Orbi(size: rs(128), mood: OrbiMood.normal, activity: OrbiActivity.planning),
+          SizedBox(height: rs(12)),
           Text('알겠어요, 나중에 할게요',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: rs(22).clamp(0, 28), fontWeight: FontWeight.bold, color: colors.text)),
