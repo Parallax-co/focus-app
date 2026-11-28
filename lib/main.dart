@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'app_info.dart';
 import 'firebase_options.dart';
 import 'router.dart';
 import 'services/active_session.dart';
@@ -75,7 +76,7 @@ class _MonotaskAppState extends State<MonotaskApp> {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: theme.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: MaterialApp.router(
-            title: 'Monotask',
+            title: appName,
             debugShowCheckedModeBanner: false,
             routerConfig: router,
             locale: const Locale('ko', 'KR'),
