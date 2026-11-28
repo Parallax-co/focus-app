@@ -229,7 +229,7 @@ class _SplashOverlayState extends State<SplashOverlay>
     final ride = Offset(math.cos(a), math.sin(a)) * ringR * scale;
     final perch = Offset(0, -(ringR + 42) * scale);
     final arcLift = math.sin(h * math.pi) * 28;
-    final size = 52 + 34 * h;
+    final size = 56 + 54 * h;
     // Orbi's body sits a little below the middle of its box; lift it so the
     // body (not the box) follows the ring.
     final pos = Offset.lerp(ride, perch, h)! - Offset(0, arcLift + size * 0.09);
@@ -243,6 +243,7 @@ class _SplashOverlayState extends State<SplashOverlay>
           onDark: true,
           mood: waving ? OrbiMood.happy : OrbiMood.focused,
           activity: waving ? OrbiActivity.waving : OrbiActivity.none,
+          asset: waving ? null : orbiFrontAsset,
           delay: const Duration(milliseconds: 180),
         ),
       ),
