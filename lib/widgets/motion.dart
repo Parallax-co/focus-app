@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'starry_background.dart';
+
 const kMotionCurve = Curves.easeOutCubic;
 
 bool reduceMotion(BuildContext context) =>
@@ -139,16 +141,19 @@ CustomTransitionPage<void> fadeRisePage(GoRouterState state, Widget child) =>
           curve: kMotionCurve,
           reverseCurve: Curves.easeInCubic,
         );
+        // The night sky (dark mode) stays put; only the content rises.
         return FadeTransition(
           opacity: t,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 0.04),
-              end: Offset.zero,
-            ).animate(t),
-            child: ScaleTransition(
-              scale: Tween(begin: 0.985, end: 1.0).animate(t),
-              child: child,
+          child: NightSky(
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.04),
+                end: Offset.zero,
+              ).animate(t),
+              child: ScaleTransition(
+                scale: Tween(begin: 0.985, end: 1.0).animate(t),
+                child: child,
+              ),
             ),
           ),
         );
@@ -167,7 +172,9 @@ List<Widget> staggered(List<Widget> children, {int start = 0}) {
       if (c is SizedBox && c.child == null)
         c
       else
-        KeepAliveItem(child: FadeSlideIn(index: i++, child: c)),
+        KeepAliveItem(
+          child: FadeSlideIn(index: i++, child: c),
+        ),
   ];
 }
 
@@ -180,7 +187,8 @@ class KeepAliveItem extends StatefulWidget {
   State<KeepAliveItem> createState() => _KeepAliveItemState();
 }
 
-class _KeepAliveItemState extends State<KeepAliveItem> with AutomaticKeepAliveClientMixin {
+class _KeepAliveItemState extends State<KeepAliveItem>
+    with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 

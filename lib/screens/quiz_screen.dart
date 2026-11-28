@@ -200,7 +200,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         child: switch (_stage) {
           _Stage.settings => _settings(context),

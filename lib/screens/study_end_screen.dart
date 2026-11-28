@@ -141,7 +141,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: colors.bg,
+        backgroundColor: colors.pageBg,
         body: SafeArea(
           child: switch (_stage) {
             _Stage.end => _buildEnd(context),

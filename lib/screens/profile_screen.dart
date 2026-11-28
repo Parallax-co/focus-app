@@ -44,7 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteFocusReload {
     final user = context.watch<User?>();
     // Reload sessions when the signed-in account changes.
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: Column(

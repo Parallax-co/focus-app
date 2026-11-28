@@ -95,7 +95,7 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
               .toList();
     final groups = _group(filtered);
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: ListView(

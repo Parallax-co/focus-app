@@ -170,7 +170,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
         );
 
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: Stack(children: [

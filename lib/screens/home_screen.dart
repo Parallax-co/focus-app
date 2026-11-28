@@ -164,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
     );
 
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(

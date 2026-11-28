@@ -193,7 +193,7 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
 
     final result = _result;
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: ListView(

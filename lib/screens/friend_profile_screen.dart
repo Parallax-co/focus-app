@@ -220,7 +220,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
         .toList();
 
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: Column(

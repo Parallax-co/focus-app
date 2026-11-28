@@ -68,7 +68,7 @@ class _GhostScreenState extends State<GhostScreen> {
     final records = personalRecords(_sessions);
 
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(rs(20), 0, rs(20), rs(48)),

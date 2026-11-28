@@ -97,7 +97,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
 
     if (_loading) {
       return Scaffold(
-        backgroundColor: colors.bg,
+        backgroundColor: colors.pageBg,
         body: Center(
           child: Text(
             '불러오는 중…',
@@ -288,7 +288,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
     final barArea = rs(140);
 
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         bottom: false,
         child: TweenAnimationBuilder<double>(

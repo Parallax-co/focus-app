@@ -109,7 +109,7 @@ class _ReplayScreenState extends State<ReplayScreen> {
     final title = replayTitle(_period, _offset, recap.from);
 
     return Scaffold(
-      backgroundColor: colors.bg,
+      backgroundColor: colors.pageBg,
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(rs(20), 0, rs(20), rs(48)),

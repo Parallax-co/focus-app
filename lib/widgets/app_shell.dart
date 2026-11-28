@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../state/theme_controller.dart';
 import 'app_icon.dart';
+import 'starry_background.dart';
 
 /// Screens inside the shell can hide the tab bar (summary does while loading).
 final hideTabBar = ValueNotifier<bool>(false);
@@ -33,67 +34,69 @@ class AppShell extends StatelessWidget {
         : const Color.fromRGBO(255, 255, 255, 0.55);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Scaffold(
-      backgroundColor: colors.bg,
-      body: _TabFade(index: shell.currentIndex, child: shell),
-      bottomNavigationBar: ValueListenableBuilder<bool>(
-        valueListenable: hideTabBar,
-        builder: (context, hidden, _) {
-          if (hidden) return const SizedBox.shrink();
-          return Container(
-            decoration: BoxDecoration(
-              color: bg,
-              border: Border(
-                top: BorderSide(
-                  color: dark
-                      ? const Color.fromRGBO(255, 255, 255, 0.08)
-                      : colors.primaryDark,
+    return NightSky(
+      child: Scaffold(
+        backgroundColor: colors.pageBg,
+        body: _TabFade(index: shell.currentIndex, child: shell),
+        bottomNavigationBar: ValueListenableBuilder<bool>(
+          valueListenable: hideTabBar,
+          builder: (context, hidden, _) {
+            if (hidden) return const SizedBox.shrink();
+            return Container(
+              decoration: BoxDecoration(
+                color: bg,
+                border: Border(
+                  top: BorderSide(
+                    color: dark
+                        ? const Color.fromRGBO(255, 255, 255, 0.08)
+                        : colors.primaryDark,
+                  ),
                 ),
               ),
-            ),
-            padding: EdgeInsets.only(top: 6, bottom: 6 + bottomInset),
-            child: SizedBox(
-              height: 62,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _tabs.length; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => shell.goBranch(
-                          i,
-                          initialLocation: i == shell.currentIndex,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AppIcon(
-                              _tabs[i].$2,
-                              size: 25,
-                              color: i == shell.currentIndex
-                                  ? active
-                                  : inactive,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _tabs[i].$1,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
+              padding: EdgeInsets.only(top: 6, bottom: 6 + bottomInset),
+              child: SizedBox(
+                height: 62,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _tabs.length; i++)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => shell.goBranch(
+                            i,
+                            initialLocation: i == shell.currentIndex,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              AppIcon(
+                                _tabs[i].$2,
+                                size: 25,
                                 color: i == shell.currentIndex
                                     ? active
                                     : inactive,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 3),
+                              Text(
+                                _tabs[i].$1,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: i == shell.currentIndex
+                                      ? active
+                                      : inactive,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
