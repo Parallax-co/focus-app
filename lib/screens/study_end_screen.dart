@@ -422,6 +422,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
           duration: const Duration(milliseconds: 250),
           child: Container(
             key: ValueKey(verdict),
+            width: double.infinity,
             padding: EdgeInsets.symmetric(horizontal: rs(12), vertical: rs(10)),
             decoration: BoxDecoration(
               color: pct >= 100 && _evaluated ? colors.primary : colors.primarySoft,
