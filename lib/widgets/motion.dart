@@ -157,6 +157,9 @@ CustomTransitionPage<void> fadeRisePage(GoRouterState state, Widget child) =>
 
 /// Wraps each child (except plain spacers) in a [FadeSlideIn] with an
 /// increasing index, for a top-to-bottom cascade on first appearance.
+/// Items are kept alive in scrolling lists, so entrance animations and
+/// count-ups play once when the screen opens, not again after scrolling
+/// away and back.
 List<Widget> staggered(List<Widget> children, {int start = 0}) {
   var i = start;
   return [
@@ -164,6 +167,26 @@ List<Widget> staggered(List<Widget> children, {int start = 0}) {
       if (c is SizedBox && c.child == null)
         c
       else
-        FadeSlideIn(index: i++, child: c),
+        KeepAliveItem(child: FadeSlideIn(index: i++, child: c)),
   ];
+}
+
+/// Keeps a scrolling-list item (and its finished animations) alive when it
+/// scrolls out of view, instead of rebuilding it from scratch.
+class KeepAliveItem extends StatefulWidget {
+  final Widget child;
+  const KeepAliveItem({super.key, required this.child});
+  @override
+  State<KeepAliveItem> createState() => _KeepAliveItemState();
+}
+
+class _KeepAliveItemState extends State<KeepAliveItem> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }

@@ -286,13 +286,15 @@ class _ExpandedStats extends StatelessWidget {
                           ? const NeverScrollableScrollPhysics()
                           : null,
                       children: [
-                        _SummaryHeader(sessions: sessions),
+                        KeepAliveItem(child: _SummaryHeader(sessions: sessions)),
                         SizedBox(height: rs(22)),
-                        Opacity(
-                          opacity: detailT,
-                          child: Transform.translate(
-                            offset: Offset(0, 20 * (1 - detailT)),
-                            child: _Details(st: st),
+                        KeepAliveItem(
+                          child: Opacity(
+                            opacity: detailT,
+                            child: Transform.translate(
+                              offset: Offset(0, 20 * (1 - detailT)),
+                              child: _Details(st: st),
+                            ),
                           ),
                         ),
                       ],
