@@ -6,6 +6,7 @@
 // opens as a growing circular hole that reveals the app underneath.
 // Tap anywhere to skip straight to the reveal.
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,9 +16,9 @@ import '../theme/themes.dart';
 
 // Fixed navy palette: the splash looks the same in light and dark mode and
 // matches the native launch background (#0A1228), so there's no flash.
-const _bgTop = Color(0xFF12224F);
-const _bgMid = Color(0xFF0A1228);
-const _bgEdge = Color(0xFF050915);
+const _skyTop = Color(0xFF03060F);
+const _skyMid = Color(0xFF0A1228);
+const _skyHorizon = Color(0xFF1A2F66);
 const _accent = Color(0xFF6E92DC);
 const _accentBright = Color(0xFFA9C2F2);
 
@@ -40,7 +41,7 @@ class _SplashOverlayState extends State<SplashOverlay>
   // Free-running drift for the background glows.
   late final AnimationController _drift = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 6),
+    duration: const Duration(seconds: 8),
   )..repeat();
 
   Animation<double> _iv(double a, double b, [Curve curve = Curves.linear]) =>
@@ -164,51 +165,15 @@ class _SplashOverlayState extends State<SplashOverlay>
   }
 
   Widget _background(Size size) {
-    final t = _drift.value * 2 * math.pi;
-    final glow = _markFade.value;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -0.2),
-              radius: 1.1,
-              colors: [_bgTop, _bgMid, _bgEdge],
-              stops: [0.0, 0.55, 1.0],
-            ),
-          ),
-        ),
-        _orb(
-          Alignment(-0.7 + 0.15 * math.sin(t), -0.55 + 0.1 * math.cos(t)),
-          320,
-          0.18 * glow,
-        ),
-        _orb(
-          Alignment(0.75 + 0.12 * math.cos(t), 0.6 + 0.12 * math.sin(t)),
-          360,
-          0.14 * glow,
-        ),
-      ],
+    return CustomPaint(
+      size: size,
+      painter: _NightSkyPainter(
+        drift: _drift.value,
+        progress: _c.value,
+        reveal: _markFade.value,
+      ),
     );
   }
-
-  Widget _orb(Alignment a, double d, double alpha) => Align(
-    alignment: a,
-    child: Container(
-      width: d,
-      height: d,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            _accent.withValues(alpha: alpha),
-            _accent.withValues(alpha: 0),
-          ],
-        ),
-      ),
-    ),
-  );
 
   Widget _content() {
     const markSize = 132.0;
@@ -362,6 +327,217 @@ class _SplashOverlayState extends State<SplashOverlay>
       ],
     );
   }
+}
+
+class _Star {
+  final double x, y; // 0..1 of the screen
+  final double r; // radius in px
+  final double base; // base brightness
+  final int freq; // twinkles per drift loop (integer keeps the loop seamless)
+  final double phase;
+  final double appear; // when it fades in, as splash progress
+  final bool warm;
+  const _Star(
+    this.x,
+    this.y,
+    this.r,
+    this.base,
+    this.freq,
+    this.phase,
+    this.appear,
+    this.warm,
+  );
+}
+
+final List<_Star> _stars = () {
+  final rnd = math.Random(7);
+  final out = <_Star>[];
+  // Scattered field.
+  for (var i = 0; i < 170; i++) {
+    final big = rnd.nextDouble() < 0.08;
+    out.add(
+      _Star(
+        rnd.nextDouble(),
+        math.pow(rnd.nextDouble(), 1.25).toDouble(), // denser near the top
+        big ? 1.5 + rnd.nextDouble() : 0.5 + rnd.nextDouble() * 0.8,
+        big ? 0.9 : 0.35 + rnd.nextDouble() * 0.5,
+        1 + rnd.nextInt(3),
+        rnd.nextDouble(),
+        rnd.nextDouble() * 0.22,
+        rnd.nextDouble() < 0.12,
+      ),
+    );
+  }
+  // Milky Way: a dense, faint diagonal band.
+  for (var i = 0; i < 220; i++) {
+    final along = rnd.nextDouble();
+    final g =
+        (rnd.nextDouble() + rnd.nextDouble() + rnd.nextDouble() - 1.5) * 0.12;
+    out.add(
+      _Star(
+        along + g * 0.6,
+        0.05 + along * 0.55 - g,
+        0.35 + rnd.nextDouble() * 0.5,
+        0.2 + rnd.nextDouble() * 0.4,
+        1 + rnd.nextInt(3),
+        rnd.nextDouble(),
+        0.05 + rnd.nextDouble() * 0.2,
+        false,
+      ),
+    );
+  }
+  return out;
+}();
+
+/// Night sky: deep gradient with a horizon glow, a hazy Milky Way band,
+/// twinkling stars that slowly wheel, and two shooting stars.
+class _NightSkyPainter extends CustomPainter {
+  final double drift; // 0..1 looping
+  final double progress; // splash timeline 0..1
+  final double reveal; // 0..1 entrance
+  _NightSkyPainter({
+    required this.drift,
+    required this.progress,
+    required this.reveal,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_skyTop, _skyMid, _skyHorizon],
+          stops: [0.0, 0.6, 1.0],
+        ).createShader(rect),
+    );
+
+    // Horizon glow.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, 1.25),
+          radius: 0.9,
+          colors: [
+            _accent.withValues(alpha: 0.28 * reveal),
+            _accent.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
+    );
+
+    // Milky Way haze along the band.
+    canvas.save();
+    canvas.translate(size.width * 0.5, size.height * 0.33);
+    canvas.rotate(math.atan2(size.height * 0.55, size.width));
+    final haze = Rect.fromCenter(
+      center: Offset.zero,
+      width: size.width * 1.9,
+      height: size.height * 0.16,
+    );
+    canvas.drawOval(
+      haze,
+      Paint()
+        ..color = const Color(0xFF8FA8E0).withValues(alpha: 0.10 * reveal)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
+    );
+    canvas.drawOval(
+      haze.deflate(haze.height * 0.3),
+      Paint()
+        ..color = const Color(0xFFB9A8E8).withValues(alpha: 0.06 * reveal)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24),
+    );
+    canvas.restore();
+
+    // Stars, wheeling very slowly around a point above the screen.
+    final pivot = Offset(size.width * 0.5, -size.height * 0.4);
+    final rot = (drift - 0.5) * 0.02 + progress * 0.03;
+    final cosR = math.cos(rot), sinR = math.sin(rot);
+    final dot = Paint();
+    final glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+    for (final s in _stars) {
+      final fade = ((progress - s.appear) / 0.12).clamp(0.0, 1.0);
+      if (fade <= 0) continue;
+      final tw = 0.5 + 0.5 * math.sin(2 * math.pi * (s.freq * drift + s.phase));
+      final a = (s.base * (0.45 + 0.55 * tw) * fade).clamp(0.0, 1.0);
+      final p0 = Offset(s.x * size.width, s.y * size.height) - pivot;
+      final p =
+          Offset(p0.dx * cosR - p0.dy * sinR, p0.dx * sinR + p0.dy * cosR) +
+          pivot;
+      final col = s.warm ? const Color(0xFFFFE6C4) : const Color(0xFFE8EFFF);
+      if (s.r > 1.4) {
+        glow.color = col.withValues(alpha: a * 0.5);
+        canvas.drawCircle(p, s.r * 3, glow);
+        // Little cross sparkle on the brightest stars.
+        final spark = Paint()
+          ..color = col.withValues(alpha: a * 0.6 * tw)
+          ..strokeWidth = 0.8
+          ..strokeCap = StrokeCap.round;
+        final l = s.r * 4 * tw;
+        canvas.drawLine(p - Offset(l, 0), p + Offset(l, 0), spark);
+        canvas.drawLine(p - Offset(0, l), p + Offset(0, l), spark);
+      }
+      dot.color = col.withValues(alpha: a);
+      canvas.drawCircle(p, s.r, dot);
+    }
+
+    _shootingStar(
+      canvas,
+      size,
+      (progress - 0.14) / 0.16,
+      const Offset(0.92, 0.06),
+      const Offset(0.38, 0.30),
+    );
+    _shootingStar(
+      canvas,
+      size,
+      (progress - 0.50) / 0.13,
+      const Offset(0.15, 0.10),
+      const Offset(0.55, 0.26),
+    );
+  }
+
+  void _shootingStar(
+    Canvas canvas,
+    Size size,
+    double t,
+    Offset from,
+    Offset to,
+  ) {
+    if (t <= 0 || t >= 1) return;
+    final e = Curves.easeOutCubic.transform(t);
+    final a = Offset(from.dx * size.width, from.dy * size.height);
+    final b = Offset(to.dx * size.width, to.dy * size.height);
+    final head = Offset.lerp(a, b, e)!;
+    final tail = Offset.lerp(a, b, math.max(0, e - 0.35))!;
+    final fade = math.sin(t * math.pi);
+    canvas.drawLine(
+      tail,
+      head,
+      Paint()
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..shader = ui.Gradient.linear(tail, head, [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0.9 * fade),
+        ]),
+    );
+    canvas.drawCircle(
+      head,
+      3,
+      Paint()
+        ..color = Colors.white.withValues(alpha: fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_NightSkyPainter old) =>
+      old.drift != drift || old.progress != progress || old.reveal != reveal;
 }
 
 /// Focus ring: faint full track plus a bright gradient arc with a glowing tip.
