@@ -41,12 +41,12 @@ class _Wisp {
 
 // y and size are fractions of the screen; speed in screen widths per minute.
 const _wisps = [
-  _Wisp(0.10, 0.70, 0.050, 0.10, 0.15, 0.70),
-  _Wisp(0.22, 0.55, 0.040, 0.16, 0.65, 0.55),
-  _Wisp(0.36, 0.85, 0.060, 0.07, 0.40, 0.50),
-  _Wisp(0.52, 0.60, 0.045, 0.12, 0.90, 0.45),
-  _Wisp(0.68, 0.80, 0.055, 0.09, 0.30, 0.40),
-  _Wisp(0.84, 0.65, 0.050, 0.14, 0.75, 0.40),
+  _Wisp(0.10, 0.70, 0.055, 0.10, 0.15, 0.85),
+  _Wisp(0.24, 0.55, 0.045, 0.16, 0.65, 0.80),
+  _Wisp(0.38, 0.85, 0.065, 0.07, 0.40, 0.75),
+  _Wisp(0.54, 0.60, 0.050, 0.12, 0.90, 0.70),
+  _Wisp(0.70, 0.80, 0.060, 0.09, 0.30, 0.70),
+  _Wisp(0.86, 0.65, 0.055, 0.14, 0.75, 0.65),
 ];
 
 class DaySkyPainter extends CustomPainter {
@@ -169,7 +169,7 @@ class DaySkyPainter extends CustomPainter {
   // Thin wisps of haze drifting left to right, wrapping round.
   void _haze(Canvas canvas, double t) {
     final paint = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16);
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
     for (final h in _wisps) {
       final w = h.w * screen.width;
       final ht = h.h * screen.height;
@@ -184,6 +184,9 @@ class DaySkyPainter extends CustomPainter {
           paint);
       canvas.drawOval(
           Rect.fromLTWH(x + w * 0.48, y - ht * 0.25, w * 0.28, ht * 0.9),
+          paint);
+      canvas.drawOval(
+          Rect.fromLTWH(x + w * 0.05, y - ht * 0.1, w * 0.22, ht * 0.8),
           paint);
     }
   }
