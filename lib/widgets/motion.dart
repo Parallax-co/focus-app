@@ -141,7 +141,7 @@ CustomTransitionPage<void> fadeRisePage(GoRouterState state, Widget child) =>
           curve: kMotionCurve,
           reverseCurve: Curves.easeInCubic,
         );
-        // The night sky (dark mode) stays put; only the content rises.
+        // The sky stays put; only the content rises.
         return FadeTransition(
           opacity: t,
           child: NightSky(

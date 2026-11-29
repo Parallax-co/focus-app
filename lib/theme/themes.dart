@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 class ThemePalette {
   final Color bg; // main screen background
-  final Color pageBg; // Scaffold background: bg in light, clear in dark (night sky shows through)
+  final Color pageBg; // Scaffold background: clear, so the day/night sky shows through
   final Color surface; // cards, sections, input backgrounds
   final Color surfaceAlt; // nested surfaces
   final Color surfaceDark; // focus screen background (always dark, themed)
@@ -69,7 +69,7 @@ final blue = ThemeMeta(
   label: '블루',
   light: ThemePalette(
     bg: _c(0xF4F6FA),
-    pageBg: _c(0xF4F6FA),
+    pageBg: const Color(0x00000000),
     surface: _c(0xE9EEF6),
     surfaceAlt: _c(0xDCE3EF),
     surfaceDark: _c(0x0A1228),

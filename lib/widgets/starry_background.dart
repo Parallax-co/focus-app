@@ -1,5 +1,7 @@
-// Subtle night sky drawn behind pages in dark mode: a quiet gradient, a faint
-// Milky Way band, slowly twinkling stars and the odd shooting star.
+// Subtle sky drawn behind pages. Dark mode: a quiet gradient, a faint Milky
+// Way band, slowly twinkling stars and the odd shooting star. Light mode: the
+// same sky by day, with a soft sun, a pale daytime moon, drifting haze and
+// twinkling sparkles.
 //
 // Every instance takes its star positions from the screen size and its
 // twinkle from the wall clock, so two pages layered during a transition show
@@ -12,9 +14,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import '../state/theme_controller.dart';
+import 'day_sky.dart';
 
-/// In dark mode, paints the night sky behind [child]; in light mode returns
-/// [child] unchanged. Pages inside use `colors.pageBg` (transparent in dark).
+/// Paints the sky behind [child]: night sky in dark mode, day sky in light.
+/// Pages inside use `colors.pageBg`, which is transparent so the sky shows.
 class NightSky extends StatelessWidget {
   final Widget child;
   const NightSky({super.key, required this.child});
@@ -22,16 +25,17 @@ class NightSky extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = context.select<ThemeController, bool>((t) => t.isDark);
-    if (!dark) return child;
     return Stack(
       fit: StackFit.expand,
-      children: [const StarryBackground(), child],
+      children: [StarryBackground(day: !dark), child],
     );
   }
 }
 
 class StarryBackground extends StatefulWidget {
-  const StarryBackground({super.key});
+  /// Paint the daytime sky instead of the night one.
+  final bool day;
+  const StarryBackground({super.key, this.day = false});
 
   @override
   State<StarryBackground> createState() => _StarryBackgroundState();
@@ -74,7 +78,9 @@ class _StarryBackgroundState extends State<StarryBackground>
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
-        painter: _SkyPainter(_time, MediaQuery.sizeOf(context)),
+        painter: widget.day
+            ? DaySkyPainter(_time, MediaQuery.sizeOf(context))
+            : _SkyPainter(_time, MediaQuery.sizeOf(context)),
       ),
     );
   }
