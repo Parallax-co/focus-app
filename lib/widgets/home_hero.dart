@@ -1,9 +1,7 @@
-// Home page: Orbi (2D, standing) on a little planet under the app's time-of-day
-// sky, today's focus time on an orbit ring with a moon travelling round it,
-// and today's goal. There is no card: the sky is the page background (see
-// NightSky) and the planet's ground runs on under the rest of the page.
-//
-// Kept deliberately quiet: flat planet, thin lines, no big glows.
+// Home page header on the app's time-of-day sky: greeting, today's focus
+// time on an orbit ring with a moon travelling round it, and today's goal.
+// No card and no mascot: it sits straight on the page background (NightSky).
+// Kept deliberately quiet: thin lines, no big glows.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -18,16 +16,12 @@ import 'motion.dart';
 class _Look {
   final bool darkSky;
   final Color text, textMuted;
-  final Color planetTop, planetBottom, rim;
   final Color ring, track;
   final Color pill, pillText;
   const _Look({
     required this.darkSky,
     required this.text,
     required this.textMuted,
-    required this.planetTop,
-    required this.planetBottom,
-    required this.rim,
     required this.ring,
     required this.track,
     required this.pill,
@@ -45,9 +39,6 @@ _Look _lookFor(SkyPhase p) => switch (p) {
     darkSky: false,
     text: _lightText,
     textMuted: _lightMuted,
-    planetTop: Color(0xFFEEEAF0),
-    planetBottom: Color(0xFFE0DDE8),
-    rim: Color(0xFFFFFFFF),
     ring: Color(0xFF1E3F8F),
     track: Color(0x331E3F8F),
     pill: Color(0xB3FFFFFF),
@@ -57,9 +48,6 @@ _Look _lookFor(SkyPhase p) => switch (p) {
     darkSky: false,
     text: _lightText,
     textMuted: _lightMuted,
-    planetTop: Color(0xFFE6EDF8),
-    planetBottom: Color(0xFFD6E0F0),
-    rim: Color(0xFFFFFFFF),
     ring: Color(0xFF1E3F8F),
     track: Color(0x331E3F8F),
     pill: Color(0xB3FFFFFF),
@@ -69,9 +57,6 @@ _Look _lookFor(SkyPhase p) => switch (p) {
     darkSky: true,
     text: _darkText,
     textMuted: Color(0xFFE2D6DE),
-    planetTop: Color(0xFF3A3D62),
-    planetBottom: Color(0xFF2A2C4C),
-    rim: Color(0x99F3C6A5),
     ring: Color(0xFFFFF1E4),
     track: Color(0x40FFFFFF),
     pill: Color(0x1FFFFFFF),
@@ -81,9 +66,6 @@ _Look _lookFor(SkyPhase p) => switch (p) {
     darkSky: true,
     text: _darkText,
     textMuted: _darkMuted,
-    planetTop: Color(0xFF1D2744),
-    planetBottom: Color(0xFF151C34),
-    rim: Color(0x669FB4E6),
     ring: Color(0xFFD9E3F7),
     track: Color(0x33D9E3F7),
     pill: Color(0x1AFFFFFF),
@@ -117,7 +99,7 @@ class HomeHero extends StatelessWidget {
   final int goalMs;
   final bool loading;
 
-  /// The rest of the home page, laid out on the planet's ground.
+  /// The rest of the home page, below the header.
   final List<Widget> below;
 
   const HomeHero({
@@ -137,27 +119,9 @@ class HomeHero extends StatelessWidget {
     final pct = (progress * 100).round();
     final done = !loading && progress >= 1;
     final w = MediaQuery.sizeOf(context).width;
-    final h = w * 1.12;
-
-    // The planet's highest point is a little right of centre, where Orbi sits.
-    final horizon = h * 0.36;
-    final planetR = w * 1.05;
-    final planetC = Offset(w * 0.62, horizon + planetR);
-    // Height of the planet's surface at x (it curves away at the sides).
-    double surfaceY(double x) {
-      final dx = x - planetC.dx;
-      return planetC.dy - math.sqrt(planetR * planetR - dx * dx);
-    }
-
     final ringD = w * 0.46;
-    final ringC = Offset(w * 0.5, horizon + rs(24) + ringD / 2);
-
-    // orbi_front.png (Paul's 2D art) is square; the feet are ~93% down and
-    // the body is centred.
-    final orbiW = w * 0.30;
-    final orbiH = orbiW;
-    final orbiX = w * 0.77;
-    final orbiTop = surfaceY(orbiX) - orbiH * 0.93;
+    final ringC = Offset(w * 0.5, rs(150) + ringD / 2);
+    final h = ringC.dy + ringD / 2 + rs(84);
 
     // No SafeArea: the page scrolls up under the status bar over the one
     // continuous sky and softly fades out there, instead of being cut off at
@@ -180,20 +144,10 @@ class HomeHero extends StatelessWidget {
               height: h,
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _PlanetPainter(
-                        center: planetC,
-                        radius: planetR,
-                        look: look,
-                      ),
-                    ),
-                  ),
-
                   // Greeting + headline
                   Positioned(
                     left: rs(24),
-                    right: w * 0.40,
+                    right: rs(24),
                     top: rs(22),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,21 +261,6 @@ class HomeHero extends StatelessWidget {
                     ),
                   ),
 
-                  // Orbi sitting on the planet
-                  Positioned(
-                    left: orbiX - orbiW * 0.5,
-                    top: orbiTop,
-                    width: orbiW,
-                    height: orbiH,
-                    child: const _Bob(
-                      child: Image(
-                        image: AssetImage('assets/orbi/orbi_front.png'),
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
-                      ),
-                    ),
-                  ),
-
                   // Today's goal
                   Positioned(
                     left: 0,
@@ -365,9 +304,7 @@ class HomeHero extends StatelessWidget {
                 ],
               ),
             ),
-            // The planet's ground, under the rest of the page.
             Container(
-              color: look.planetBottom,
               padding: EdgeInsets.fromLTRB(rs(24), rs(8), rs(24), rs(48)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -379,66 +316,6 @@ class HomeHero extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A flat little planet: two close tones and a thin lit rim, a few craters.
-class _PlanetPainter extends CustomPainter {
-  final Offset center;
-  final double radius;
-  final _Look look;
-  _PlanetPainter({
-    required this.center,
-    required this.radius,
-    required this.look,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final top = center.dy - radius;
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader =
-            LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [look.planetTop, look.planetBottom],
-            ).createShader(
-              Rect.fromLTWH(rect.left, top, rect.width, size.height - top),
-            ),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = look.rim,
-    );
-
-    // A few shallow craters, flattened by perspective.
-    final crater = Paint()
-      ..color = (look.darkSky ? Colors.black : const Color(0xFF1E3F8F))
-          .withValues(alpha: look.darkSky ? 0.18 : 0.05);
-    final w = size.width;
-    for (final (x, dy, r) in const [
-      (0.62, 0.05, 0.05),
-      (0.86, 0.09, 0.03),
-      (0.10, 0.12, 0.035),
-    ]) {
-      final c = Offset(w * x, top + size.height * dy + 8);
-      canvas.drawOval(
-        Rect.fromCenter(center: c, width: w * r * 2, height: w * r * 0.7),
-        crater,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PlanetPainter old) =>
-      old.center != center || old.radius != radius || old.look != look;
 }
 
 /// Thin orbit track, today's progress as an arc, and a small moon at its head.
@@ -582,49 +459,4 @@ class _TiltedOrbitPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TiltedOrbitPainter old) =>
       old.color != color || old.moon != moon;
-}
-
-/// A slow, tiny float, as if Orbi were breathing.
-class _Bob extends StatefulWidget {
-  final Widget child;
-  const _Bob({required this.child});
-  @override
-  State<_Bob> createState() => _BobState();
-}
-
-class _BobState extends State<_Bob> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 3600),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (still) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    child: widget.child,
-    builder: (_, child) {
-      final s = math.sin(_c.value * 2 * math.pi);
-      return Transform.translate(
-        offset: Offset(0, -1.5 - 1.5 * s),
-        child: child,
-      );
-    },
-  );
 }
