@@ -171,14 +171,15 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
         ? user!.displayName!.trim()
         : (user?.email ?? '').split('@').first;
     final now = DateTime.now();
-    final top = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
       backgroundColor: c.bg,
-      body: RefreshIndicator(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(20, top + 12, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: staggered([
             // Greeting; the avatar opens the profile.
             Row(
@@ -324,6 +325,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
             ),
           ], start: 1),
         ),
+      ),
       ),
     );
   }
