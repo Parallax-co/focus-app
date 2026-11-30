@@ -64,7 +64,7 @@ class _TimelapseFocusCardState extends State<TimelapseFocusCard> with SingleTick
             sub = '앱으로 돌아오면 이어서 촬영해요';
           case TimelapseStatus.denied:
             title = '카메라 권한이 필요해요';
-            sub = '설정에서 MonoTask의 카메라를 허용해 주세요';
+            sub = '설정에서 Orbit의 카메라를 허용해 주세요';
             subColor = colors.heat[2];
           case TimelapseStatus.error:
             title = '카메라를 열 수 없어요';

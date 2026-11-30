@@ -1,10 +1,9 @@
 // Animated launch splash, drawn over the first route.
 //
-// Timeline (~3.4s): the mark pops in and Orbi rides the tip of the focus
-// ring as it sweeps round while the moon in the middle waxes to full.
-// Ripples fire when the ring closes, Orbi hops up onto the top of the ring
-// and waves as the name rises in letter by letter, and finally the splash
-// opens as a growing circular hole that reveals the app underneath.
+// Timeline (~3.4s): Orbi pops in at the centre of the focus ring as it
+// sweeps round. Ripples fire when the ring closes, Orbi bounces and waves as
+// the name rises in letter by letter, and finally the splash opens as a
+// growing circular hole that reveals the app underneath.
 // Tap anywhere to skip straight to the reveal.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -165,7 +164,7 @@ class _SplashOverlayState extends State<SplashOverlay>
   }
 
   Widget _content() {
-    const markSize = 132.0;
+    const markSize = 168.0;
     // Little overshoot "pop" when the ring completes.
     final bump = math.sin(_bump.value * math.pi) * 0.08;
     return Column(
@@ -189,12 +188,11 @@ class _SplashOverlayState extends State<SplashOverlay>
                     height: markSize,
                     child: CustomPaint(
                       painter: _RingPainter(_ring.value),
-                      child: Center(child: _moon()),
                     ),
                   ),
                 ),
               ),
-              _orbi(markSize, _markIn.value * (1 + bump)),
+              _orbi(_markIn.value * (1 + bump)),
             ],
           ),
         ),
@@ -220,31 +218,28 @@ class _SplashOverlayState extends State<SplashOverlay>
     );
   }
 
-  // Orbi rides the ring's glowing tip, then hops up and perches on top of
-  // the closed ring, growing a little and waving at the name.
-  Widget _orbi(double markSize, double scale) {
-    const ringR = 132.0 / 2 - 6;
+  // Orbi sits in the middle of the ring while it fills, then hops for joy
+  // and waves at the name once it closes.
+  Widget _orbi(double scale) {
     final h = _hop.value;
-    final a = -math.pi / 2 + _ring.value * 2 * math.pi;
-    final ride = Offset(math.cos(a), math.sin(a)) * ringR * scale;
-    final perch = Offset(0, -(ringR + 42) * scale);
-    final arcLift = math.sin(h * math.pi) * 28;
-    final size = 56 + 54 * h;
-    // Orbi's body sits a little below the middle of its box; lift it so the
-    // body (not the box) follows the ring.
-    final pos = Offset.lerp(ride, perch, h)! - Offset(0, arcLift + size * 0.09);
+    final hop = math.sin(h * math.pi) * 22;
+    const size = 112.0;
     final waving = _c.value >= 0.52;
     return Opacity(
       opacity: _markFade.value,
       child: Transform.translate(
-        offset: pos,
-        child: Orbi(
-          size: size,
-          onDark: true,
-          mood: waving ? OrbiMood.happy : OrbiMood.focused,
-          activity: waving ? OrbiActivity.waving : OrbiActivity.none,
-          asset: waving ? null : orbiFrontAsset,
-          delay: const Duration(milliseconds: 180),
+        // Orbi's body sits a little below the middle of its box.
+        offset: Offset(0, -hop - size * 0.06),
+        child: Transform.scale(
+          scale: scale,
+          child: Orbi(
+            size: size,
+            onDark: true,
+            mood: waving ? OrbiMood.happy : OrbiMood.focused,
+            activity: waving ? OrbiActivity.waving : OrbiActivity.none,
+            asset: waving ? null : orbiFrontAsset,
+            delay: const Duration(milliseconds: 180),
+          ),
         ),
       ),
     );
@@ -262,18 +257,6 @@ class _SplashOverlayState extends State<SplashOverlay>
           color: _accentBright.withValues(alpha: 0.55 * (1 - v)),
           width: 2,
         ),
-      ),
-    );
-  }
-
-  // Hand-drawn moon that waxes from a thin crescent to full as the ring
-  // closes: the session "filling up".
-  Widget _moon() {
-    return SizedBox(
-      width: 84,
-      height: 84,
-      child: CustomPaint(
-        painter: _MoonPainter(phase: 0.06 + 0.94 * _ring.value),
       ),
     );
   }
@@ -526,92 +509,6 @@ class _NightSkyPainter extends CustomPainter {
       old.drift != drift || old.progress != progress || old.reveal != reveal;
 }
 
-/// A moon at [phase] 0 (new) .. 1 (full), lit from the right, with a faint
-/// earthshine on the dark side, soft craters and a halo that grows as it fills.
-class _MoonPainter extends CustomPainter {
-  final double phase;
-  _MoonPainter({required this.phase});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2 - 6;
-    final disc = Rect.fromCircle(center: c, radius: r);
-
-    // Halo.
-    canvas.drawCircle(
-      c,
-      r + 4,
-      Paint()
-        ..color = const Color(
-          0xFFCFDCFF,
-        ).withValues(alpha: 0.10 + 0.40 * phase * phase)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 + 18 * phase),
-    );
-
-    // Earthshine: the unlit disc, just visible against the sky.
-    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF1B2B55));
-
-    // Lit region: right limb, then back up along the terminator.
-    final k = 1 - 2 * phase; // 1 = new, -1 = full
-    final lit = Path()..moveTo(c.dx, c.dy - r);
-    lit.arcTo(disc, -math.pi / 2, math.pi, false);
-    const steps = 48;
-    for (var i = 0; i <= steps; i++) {
-      final a = math.pi / 2 - math.pi * i / steps; // bottom -> top
-      lit.lineTo(c.dx + k * r * math.cos(a), c.dy + r * math.sin(a));
-    }
-    lit.close();
-
-    canvas.save();
-    canvas.clipPath(lit);
-    canvas.drawRect(
-      disc,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(0.35, -0.35),
-          radius: 1.0,
-          colors: [Color(0xFFF7F9FF), Color(0xFFD5DFF5), Color(0xFFAEBEE2)],
-          stops: [0.0, 0.6, 1.0],
-        ).createShader(disc),
-    );
-    // Craters / maria: soft, irregular patches.
-    final mare = Paint()
-      ..color = const Color(0xFF8EA0C8).withValues(alpha: 0.30)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
-    for (final m in const [
-      [0.28, -0.30, 0.20],
-      [-0.25, -0.05, 0.26],
-      [0.12, 0.32, 0.16],
-      [0.45, 0.10, 0.10],
-      [-0.05, -0.55, 0.09],
-    ]) {
-      canvas.drawCircle(c + Offset(m[0] * r, m[1] * r), m[2] * r, mare);
-    }
-    final pit = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = const Color(0xFF7F92BE).withValues(alpha: 0.45);
-    canvas.drawCircle(c + Offset(0.55 * r, -0.45 * r), 0.06 * r, pit);
-    canvas.drawCircle(c + Offset(-0.45 * r, 0.45 * r), 0.08 * r, pit);
-    canvas.restore();
-
-    // Fine rim so the edge reads crisply.
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = Colors.white.withValues(alpha: 0.12),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_MoonPainter old) => old.phase != phase;
-}
-
-/// Focus ring: faint full track plus a bright gradient arc with a glowing tip.
 class _RingPainter extends CustomPainter {
   final double progress;
   _RingPainter(this.progress);

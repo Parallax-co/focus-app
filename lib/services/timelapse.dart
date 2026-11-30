@@ -100,13 +100,13 @@ Future<void> deleteTimelapse(String sessionId) async {
   if (await d.exists()) await d.delete(recursive: true);
 }
 
-/// Saves the clip to the photo library (album "MonoTask").
+/// Saves the clip to the photo library (album "Orbit").
 Future<bool> saveTimelapseToGallery(File f) async {
   try {
     if (!await Gal.hasPermission(toAlbum: true)) {
       if (!await Gal.requestPermission(toAlbum: true)) return false;
     }
-    await Gal.putVideo(f.path, album: 'MonoTask');
+    await Gal.putVideo(f.path, album: 'Orbit');
     return true;
   } catch (e) {
     debugPrint('save timelapse failed: $e');
@@ -116,7 +116,7 @@ Future<bool> saveTimelapseToGallery(File f) async {
 
 Future<void> shareTimelapse(File f, {Rect? origin}) => SharePlus.instance.share(ShareParams(
       files: [XFile(f.path, mimeType: 'video/mp4')],
-      text: 'MonoTask 집중 타임랩스',
+      text: 'Orbit 집중 타임랩스',
       sharePositionOrigin: origin,
     ));
 
