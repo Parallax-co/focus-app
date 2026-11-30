@@ -60,6 +60,9 @@ class DaySkyPainter extends CustomPainter {
   final ValueNotifier<double> time;
   final Size screen;
 
+  /// Where each [gradient] colour sits (0 top, 1 bottom of the screen).
+  final List<double>? stops;
+
   /// Sky gradient, top to bottom (the default is the light-mode day sky).
   final List<Color> gradient;
 
@@ -76,6 +79,7 @@ class DaySkyPainter extends CustomPainter {
     this.time,
     this.screen, {
     this.gradient = defaultGradient,
+    this.stops,
     this.sunAt = const Offset(0.86, 0.05),
     this.moon = true,
     this.sunStrength = 1,
@@ -100,12 +104,13 @@ class DaySkyPainter extends CustomPainter {
           Offset.zero,
           Offset(0, screen.height),
           gradient,
-          gradient.length == 3
-              ? const [0.0, 0.45, 1.0]
-              : [
-                  for (var i = 0; i < gradient.length; i++)
-                    i / (gradient.length - 1),
-                ],
+          stops ??
+              (gradient.length == 3
+                  ? const [0.0, 0.45, 1.0]
+                  : [
+                      for (var i = 0; i < gradient.length; i++)
+                        i / (gradient.length - 1),
+                    ]),
         ),
     );
 

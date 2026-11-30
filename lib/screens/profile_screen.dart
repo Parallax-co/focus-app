@@ -1147,6 +1147,7 @@ class _ThemeSheet extends StatelessWidget {
     final ctl = context.watch<ThemeController>();
     final colors = ctl.colors;
     const modes = [
+      (ThemeModePref.time, '시간', 'time-outline'),
       (ThemeModePref.light, '라이트', 'sunny-outline'),
       (ThemeModePref.dark, '다크', 'moon-outline'),
       (ThemeModePref.system, '시스템', 'phone-portrait-outline'),
@@ -1155,7 +1156,7 @@ class _ThemeSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const _SheetHeader('화면 모드', '밝은 화면과 어두운 화면 중에서 선택하세요'),
+        const _SheetHeader('화면 모드', '시간에 따라 바뀌는 하늘, 또는 밝은 화면과 어두운 화면'),
         Flexible(
           child: SingleChildScrollView(
             child: Column(

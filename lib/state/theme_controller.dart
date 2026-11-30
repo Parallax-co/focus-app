@@ -1,4 +1,4 @@
-// Light/dark/system mode preference (the colour theme itself is fixed),
+// Time-of-day/light/dark/system mode preference (the colour theme itself is fixed),
 // loaded from and saved to users/{uid} in Firestore.
 import 'dart:async';
 
@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/sky_phase.dart';
 import '../theme/themes.dart';
 
 class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
@@ -13,10 +14,33 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   Brightness _system = WidgetsBinding.instance.platformDispatcher.platformBrightness;
   bool loading = true;
   StreamSubscription<User?>? _authSub;
+  SkyPhase _clockPhase = skyPhaseAt(DateTime.now());
+  Timer? _clock;
 
   ThemeController() {
     WidgetsBinding.instance.addObserver(this);
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuth);
+    // Phases turn over on the hour; checking each minute is plenty.
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) => _checkClock());
+  }
+
+  void _checkClock() {
+    final p = skyPhaseAt(DateTime.now());
+    if (p == _clockPhase) return;
+    _clockPhase = p;
+    notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkClock();
+  }
+
+  /// The sky the background shows: the real time of day in [ThemeModePref.time],
+  /// otherwise plain day (light) or night (dark).
+  SkyPhase get skyPhase {
+    if (_themeMode == ThemeModePref.time) return _clockPhase;
+    return isDark ? SkyPhase.night : SkyPhase.day;
   }
 
   ThemeModePref get themeMode => _themeMode;
@@ -24,6 +48,9 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
 
   Brightness get resolvedMode {
     if (_themeMode == ThemeModePref.system) return _system;
+    if (_themeMode == ThemeModePref.time) {
+      return _clockPhase.isDark ? Brightness.dark : Brightness.light;
+    }
     return _themeMode == ThemeModePref.dark ? Brightness.dark : Brightness.light;
   }
 
@@ -80,6 +107,7 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _authSub?.cancel();
+    _clock?.cancel();
     super.dispose();
   }
 }

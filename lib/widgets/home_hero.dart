@@ -1,40 +1,19 @@
-// Home page hero: a window onto the sky as it is right now (morning, day,
-// evening or night), Orbi sitting on a little planet, today's focus time on
-// an orbit ring with a moon travelling round it, and today's goal.
+// Home page: Orbi sitting on a little planet under the app's time-of-day
+// sky, today's focus time on an orbit ring with a moon travelling round it,
+// and today's goal. There is no card: the sky is the page background (see
+// NightSky) and the planet's ground runs on under the rest of the page.
 //
-// The skies reuse the app's own painters (DaySkyPainter / NightSkyPainter)
-// with a different gradient and sun per phase, so it all moves on the same
-// clock as the page background. Kept deliberately quiet: flat planet, thin
-// lines, no big glows.
-//
-// For screenshots, force a phase with --dart-define=SKY_PHASE=evening, or in
-// debug builds long-press the sky to step through the four phases.
-import 'dart:async';
+// Kept deliberately quiet: flat planet, thin lines, no big glows.
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../state/theme_controller.dart';
+import '../theme/sky_phase.dart';
 import '../utils/format.dart';
 import 'app_icon.dart';
-import 'day_sky.dart';
 import 'motion.dart';
-import 'starry_background.dart';
-
-enum SkyPhase { morning, day, evening, night }
-
-const _forcedPhase = String.fromEnvironment('SKY_PHASE');
-
-SkyPhase skyPhaseAt(DateTime t) {
-  for (final p in SkyPhase.values) {
-    if (p.name == _forcedPhase) return p;
-  }
-  final h = t.hour;
-  if (h >= 5 && h < 10) return SkyPhase.morning;
-  if (h >= 10 && h < 17) return SkyPhase.day;
-  if (h >= 17 && h < 20) return SkyPhase.evening;
-  return SkyPhase.night;
-}
 
 class _Look {
   final bool darkSky;
@@ -112,43 +91,6 @@ _Look _lookFor(SkyPhase p) => switch (p) {
   ),
 };
 
-CustomPainter _skyFor(
-  SkyPhase p,
-  ValueNotifier<double> t,
-  Size box,
-) => switch (p) {
-  // Sunrise: the sun just clearing the horizon behind Orbi.
-  SkyPhase.morning => DaySkyPainter(
-    t,
-    box,
-    gradient: const [
-          Color(0xFFBFD2EE),
-          Color(0xFFEBDDE4),
-          Color(0xFFF6D2BC),
-          Color(0xFFF6D2BC),
-        ],
-    sunAt: const Offset(0.92, 0.36),
-    moon: false,
-    sunStrength: 0.55,
-  ),
-  SkyPhase.day => DaySkyPainter(
-    t,
-    box,
-    sunAt: const Offset(0.92, 0.04),
-    moon: false,
-    sunStrength: 0.7,
-  ),
-  // Dusk: the first stars up top, warm light low down.
-  SkyPhase.evening => NightSkyPainter(
-    t,
-    box,
-    gradient: const [Color(0xFF28325C), Color(0xFF615A84), Color(0xFFD49C88)],
-    starsFadeLow: true,
-    deepSky: false,
-  ),
-  SkyPhase.night => NightSkyPainter(t, box),
-};
-
 String _greeting(SkyPhase p) => switch (p) {
   SkyPhase.morning => '좋은 아침이에요',
   SkyPhase.day => '좋은 오후예요',
@@ -170,97 +112,63 @@ String _hoursKo(int ms) {
   return m == 0 ? '$h시간' : '$h시간 $m분';
 }
 
-class HomeHero extends StatefulWidget {
+class HomeHero extends StatelessWidget {
   final int todayMs;
   final int goalMs;
   final bool loading;
+
+  /// The rest of the home page, laid out on the planet's ground.
+  final List<Widget> below;
+
   const HomeHero({
     super.key,
     required this.todayMs,
     required this.goalMs,
     required this.loading,
+    this.below = const [],
   });
-
-  @override
-  State<HomeHero> createState() => _HomeHeroState();
-}
-
-class _HomeHeroState extends State<HomeHero> {
-  SkyPhase _phase = skyPhaseAt(DateTime.now());
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    // The sky turns over on the hour; checking each minute is plenty.
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      final p = skyPhaseAt(DateTime.now());
-      if (p != _phase && mounted) setState(() => _phase = p);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final look = _lookFor(_phase);
-    final progress = widget.goalMs <= 0
-        ? 0.0
-        : (widget.todayMs / widget.goalMs).clamp(0.0, 1.0);
+    final phase = context.select<ThemeController, SkyPhase>((t) => t.skyPhase);
+    final look = _lookFor(phase);
+    final progress = goalMs <= 0 ? 0.0 : (todayMs / goalMs).clamp(0.0, 1.0);
     final pct = (progress * 100).round();
-    final done = !widget.loading && progress >= 1;
+    final done = !loading && progress >= 1;
+    final w = MediaQuery.sizeOf(context).width;
+    final h = w * 1.12;
 
-    return LayoutBuilder(
-      builder: (context, c) {
-        final w = c.maxWidth;
-        final h = w * 1.22;
-        // The planet fills the lower part of the window; its highest point
-        // is a little right of centre, where Orbi sits.
-        final planetR = w * 1.05;
-        final planetC = Offset(w * 0.62, h * 0.37 + planetR);
-        // Height of the planet's surface at x (it curves away at the sides).
-        double surfaceY(double x) {
-          final dx = x - planetC.dx;
-          return planetC.dy - math.sqrt(planetR * planetR - dx * dx);
-        }
+    // The planet's highest point is a little right of centre, where Orbi sits.
+    final horizon = h * 0.36;
+    final planetR = w * 1.05;
+    final planetC = Offset(w * 0.62, horizon + planetR);
+    // Height of the planet's surface at x (it curves away at the sides).
+    double surfaceY(double x) {
+      final dx = x - planetC.dx;
+      return planetC.dy - math.sqrt(planetR * planetR - dx * dx);
+    }
 
-        final ringD = w * 0.48;
-        final ringC = Offset(w * 0.5, h * 0.37 + rs(24) + ringD / 2);
+    final ringD = w * 0.46;
+    final ringC = Offset(w * 0.5, horizon + rs(24) + ringD / 2);
 
-        // orbi_3d.png is 900×822; the seat of the figure is ~84% down and
-        // the figure's middle ~46% across.
-        final orbiW = w * 0.38;
-        final orbiH = orbiW * 822 / 900;
-        final orbiX = w * 0.76;
-        final orbiTop = surfaceY(orbiX) - orbiH * 0.83;
+    // orbi_3d.png is 900×822; the seat of the figure is ~84% down and
+    // the figure's middle ~46% across.
+    final orbiW = w * 0.36;
+    final orbiH = orbiW * 822 / 900;
+    final orbiX = w * 0.77;
+    final orbiTop = surfaceY(orbiX) - orbiH * 0.83;
 
-        return GestureDetector(
-          onLongPress: kDebugMode
-              ? () => setState(
-                  () => _phase = SkyPhase
-                      .values[(_phase.index + 1) % SkyPhase.values.length],
-                )
-              : null,
-          child: SizedBox(
-            height: h,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(rs(28)),
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: h,
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 1200),
-                      child: StarryBackground(
-                        key: ValueKey(_phase),
-                        painter: (t, box) => _skyFor(_phase, t, box),
-                      ),
-                    ),
-                  ),
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _PlanetPainter(
@@ -270,32 +178,17 @@ class _HomeHeroState extends State<HomeHero> {
                       ),
                     ),
                   ),
-                  // Hairline edge so the window reads against the page sky.
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(rs(28)),
-                          border: Border.all(
-                            color: Colors.white.withValues(
-                              alpha: look.darkSky ? 0.08 : 0.7,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
 
                   // Greeting + headline
                   Positioned(
-                    left: rs(22),
+                    left: rs(24),
                     right: w * 0.40,
                     top: rs(22),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _greeting(_phase),
+                          _greeting(phase),
                           style: TextStyle(
                             color: look.textMuted,
                             fontSize: rs(13),
@@ -304,7 +197,7 @@ class _HomeHeroState extends State<HomeHero> {
                         ),
                         SizedBox(height: rs(4)),
                         Text(
-                          done ? '오늘 목표를\n달성했어요' : _headline(_phase),
+                          done ? '오늘 목표를\n달성했어요' : _headline(phase),
                           style: TextStyle(
                             color: look.text,
                             fontSize: rs(24).clamp(0, 32),
@@ -339,7 +232,7 @@ class _HomeHeroState extends State<HomeHero> {
                     width: ringD,
                     height: ringD,
                     child: GrowIn(
-                      value: widget.loading ? 0 : progress,
+                      value: loading ? 0 : progress,
                       duration: const Duration(milliseconds: 1400),
                       builder: (context, v) => CustomPaint(
                         painter: _OrbitPainter(
@@ -367,7 +260,7 @@ class _HomeHeroState extends State<HomeHero> {
                                 crossAxisAlignment: CrossAxisAlignment.baseline,
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
-                                  if (widget.loading)
+                                  if (loading)
                                     Text(
                                       '...',
                                       style: TextStyle(
@@ -378,7 +271,7 @@ class _HomeHeroState extends State<HomeHero> {
                                     )
                                   else
                                     CountUp(
-                                      value: widget.todayMs,
+                                      value: todayMs,
                                       format: (v) => formatMs(v.round()),
                                       style: TextStyle(
                                         color: look.text,
@@ -387,7 +280,7 @@ class _HomeHeroState extends State<HomeHero> {
                                       ),
                                     ),
                                   Text(
-                                    ' / ${widget.goalMs ~/ 3600000}h',
+                                    ' / ${goalMs ~/ 3600000}h',
                                     style: TextStyle(
                                       color: look.textMuted,
                                       fontSize: rs(13),
@@ -443,10 +336,10 @@ class _HomeHeroState extends State<HomeHero> {
                             ),
                             SizedBox(width: rs(6)),
                             Text(
-                              widget.loading
+                              loading
                                   ? '오늘의 목표 불러오는 중...'
-                                  : '오늘의 목표 ${_hoursKo(widget.goalMs)}  ·  '
-                                        '${widget.todayMs == 0 ? '아직 시작 전' : '$pct%'}',
+                                  : '오늘의 목표 ${_hoursKo(goalMs)}  ·  '
+                                        '${todayMs == 0 ? '아직 시작 전' : '$pct%'}',
                               style: TextStyle(
                                 color: look.pillText,
                                 fontSize: rs(13),
@@ -461,9 +354,18 @@ class _HomeHeroState extends State<HomeHero> {
                 ],
               ),
             ),
-          ),
-        );
-      },
+            // The planet's ground, under the rest of the page.
+            Container(
+              color: look.planetBottom,
+              padding: EdgeInsets.fromLTRB(rs(24), rs(8), rs(24), rs(48)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: below,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

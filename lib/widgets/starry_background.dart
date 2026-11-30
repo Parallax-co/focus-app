@@ -14,26 +14,71 @@ import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import '../state/theme_controller.dart';
+import '../theme/sky_phase.dart';
 import 'day_sky.dart';
 
-/// Paints the sky behind [child]: night sky in dark mode, day sky in light.
-/// Pages inside use `colors.pageBg`, which is transparent so the sky shows.
+/// Paints the sky behind [child]: the time of day in the "시간" mode,
+/// otherwise night sky in dark mode and day sky in light. Pages inside use
+/// `colors.pageBg`, which is transparent so the sky shows.
 class NightSky extends StatelessWidget {
   final Widget child;
   const NightSky({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.select<ThemeController, bool>((t) => t.isDark);
+    final phase = context.select<ThemeController, SkyPhase>((t) => t.skyPhase);
     return Stack(
       fit: StackFit.expand,
       children: [
-        StarryBackground(day: !dark),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 1500),
+          child: StarryBackground(
+            key: ValueKey(phase),
+            painter: (t, box) => skyPainterFor(phase, t, box),
+          ),
+        ),
         child,
       ],
     );
   }
 }
+
+/// The sky for each time of day. Sizes are fractions of the screen; the
+/// warm band of morning and evening sits low, near the home page's horizon.
+CustomPainter skyPainterFor(SkyPhase p, ValueNotifier<double> t, Size box) =>
+    switch (p) {
+      // Sunrise: a low sun on the right, peach light along the horizon.
+      SkyPhase.morning => DaySkyPainter(
+        t,
+        box,
+        gradient: const [
+          Color(0xFFBCD0EE),
+          Color(0xFFE6DCE8),
+          Color(0xFFF6D3BE),
+          Color(0xFFEFE3E2),
+        ],
+        stops: const [0.0, 0.14, 0.26, 1.0],
+        sunAt: const Offset(0.86, 0.2),
+        moon: false,
+        sunStrength: 0.6,
+      ),
+      SkyPhase.day => DaySkyPainter(t, box),
+      // Dusk: the first stars up top, warm light low down.
+      SkyPhase.evening => NightSkyPainter(
+        t,
+        box,
+        gradient: const [
+          Color(0xFF28325C),
+          Color(0xFF5D5683),
+          Color(0xFFCF9786),
+          Color(0xFF2E3152),
+        ],
+        stops: const [0.0, 0.15, 0.27, 0.6],
+        starsFadeLow: true,
+        deepSky: false,
+      ),
+      SkyPhase.night => NightSkyPainter(t, box),
+    };
 
 class StarryBackground extends StatefulWidget {
   /// Paint the daytime sky instead of the night one.
@@ -160,6 +205,9 @@ class NightSkyPainter extends CustomPainter {
   // shows the same sky whatever its own size.
   final Size screen;
 
+  /// Where each [gradient] colour sits (0 top, 1 bottom of the screen).
+  final List<double>? stops;
+
   /// Sky gradient, top to bottom (the default is the dark-mode night sky).
   final List<Color> gradient;
 
@@ -173,6 +221,7 @@ class NightSkyPainter extends CustomPainter {
     this.time,
     this.screen, {
     this.gradient = defaultGradient,
+    this.stops,
     this.starsFadeLow = false,
     this.deepSky = true,
   }) : super(repaint: time);
@@ -194,12 +243,13 @@ class NightSkyPainter extends CustomPainter {
           Offset.zero,
           Offset(0, screen.height),
           gradient,
-          gradient.length == 3
-              ? const [0.0, 0.55, 1.0]
-              : [
-                  for (var i = 0; i < gradient.length; i++)
-                    i / (gradient.length - 1),
-                ],
+          stops ??
+              (gradient.length == 3
+                  ? const [0.0, 0.55, 1.0]
+                  : [
+                      for (var i = 0; i < gradient.length; i++)
+                        i / (gradient.length - 1),
+                    ]),
         ),
     );
 

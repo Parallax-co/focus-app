@@ -41,7 +41,8 @@ class ThemePalette {
   });
 }
 
-enum ThemeModePref { light, dark, system }
+/// [time] follows the clock: light in the morning and day, dark from evening.
+enum ThemeModePref { time, light, dark, system }
 
 class ThemeMeta {
   final String label;
@@ -110,7 +111,7 @@ final blue = ThemeMeta(
 /// The app's one colour theme (navy blue), in light and dark.
 final ThemeMeta appTheme = blue;
 
-const ThemeModePref defaultThemeMode = ThemeModePref.light;
+const ThemeModePref defaultThemeMode = ThemeModePref.time;
 
 /// Wordmark/light-on-dark text colour used on the focus + splash screens.
 const Color wordmarkColor = Color(0xFFE6EDFA);
