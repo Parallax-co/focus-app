@@ -3,7 +3,6 @@
 // the longer you studied. Today is moon yellow with a dark outline.
 import 'package:flutter/material.dart';
 
-import '../theme/themes.dart';
 import 'common.dart';
 
 class MonthCalendar extends StatefulWidget {
@@ -152,7 +151,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                     padding: const EdgeInsets.fromLTRB(5, 5, 4, 4),
                     decoration: BoxDecoration(
                       color: bg,
-                      borderRadius: BorderRadius.circular(kSharp + 2),
+                      borderRadius: BorderRadius.circular(7),
                       border: isToday
                           ? Border.all(color: c.onSecondary, width: 2)
                           : null,

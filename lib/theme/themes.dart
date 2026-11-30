@@ -1,5 +1,5 @@
 // The app's colour palette: Orbit blue with a moon-yellow accent, light and dark.
-// Shape rule: containers (cards, tiles, calendar) have sharp ~2px corners;
+// Shape rule: containers (cards, tiles, calendar) are gently rounded (kSharp);
 // things you tap or that stand for a person (buttons, avatars) are round.
 import 'package:flutter/material.dart';
 
@@ -137,5 +137,6 @@ const Color wordmarkColor = Color(0xFFE6EDFA);
 /// Text colour on primary buttons at reduced opacity.
 Color onPrimaryAlpha(double a) => Color.fromRGBO(255, 255, 255, a);
 
-/// Corner radius for containers (cards, tiles, panels): sharp on purpose.
-const double kSharp = 2;
+/// Corner radius for containers (cards, tiles, panels): softly rounded, less
+/// than buttons (which are full pills).
+const double kSharp = 12;
