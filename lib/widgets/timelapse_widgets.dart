@@ -606,3 +606,103 @@ class _TimelapseHistorySectionState extends State<TimelapseHistorySection> {
   }
 }
 
+
+/// Focus screen's main view: the live front camera, big, in a sharp frame,
+/// with tags laid over it. Falls back to [fallback] while the camera is
+/// starting, resting between shots, or unavailable.
+class FocusCameraView extends StatelessWidget {
+  final String sessionId;
+  final Widget fallback;
+  final Widget? topRight;
+  final Widget? bottomLeft;
+  const FocusCameraView({
+    super.key,
+    required this.sessionId,
+    required this.fallback,
+    this.topRight,
+    this.bottomLeft,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rec = TimelapseRecorder.instance;
+    return ListenableBuilder(
+      listenable: rec,
+      builder: (context, _) {
+        final ctl = rec.sessionId == sessionId ? rec.controller : null;
+        final live = ctl != null &&
+            ctl.value.isInitialized &&
+            rec.status == TimelapseStatus.recording;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(kSharp),
+          child: Container(
+            color: const Color(0xFF0B1028),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 350),
+                  child: live
+                      ? SizedBox.expand(
+                          key: const ValueKey('cam'),
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            clipBehavior: Clip.hardEdge,
+                            // previewSize is landscape (w > h); the preview
+                            // is shown upright, so swap it for the box.
+                            child: SizedBox(
+                              width: ctl.value.previewSize?.height ?? 300,
+                              height: ctl.value.previewSize?.width ?? 400,
+                              child: CameraPreview(ctl),
+                            ),
+                          ),
+                        )
+                      : KeyedSubtree(key: const ValueKey('fallback'), child: fallback),
+                ),
+                if (topRight != null) Positioned(top: 12, right: 12, child: topRight!),
+                if (bottomLeft != null) Positioned(left: 12, bottom: 12, child: bottomLeft!),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Small "● 타임랩스 녹화 중" status pill for the focus screen's top bar.
+class TimelapseStatusPill extends StatelessWidget {
+  final String sessionId;
+  const TimelapseStatusPill({super.key, required this.sessionId});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rec = TimelapseRecorder.instance;
+    return ListenableBuilder(
+      listenable: rec,
+      builder: (context, _) {
+        final st = rec.sessionId == sessionId ? rec.status : TimelapseStatus.off;
+        final (label, dot) = switch (st) {
+          TimelapseStatus.recording => ('타임랩스 녹화 중 · ${rec.frameCount}장', const Color(0xFFE5484D)),
+          TimelapseStatus.paused => ('타임랩스 일시정지', c.textFaint),
+          TimelapseStatus.denied => ('카메라 권한이 필요해요', c.danger),
+          TimelapseStatus.error => ('카메라를 열 수 없어요', c.danger),
+          _ => ('카메라 준비 중…', c.textFaint),
+        };
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(999)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.text)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

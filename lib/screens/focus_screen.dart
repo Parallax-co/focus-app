@@ -317,102 +317,175 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
-    final colors = context.colors;
-    final circle = (_contract != null ? rs(190) : rs(220)).clamp(120.0, 260.0);
-    final radius = (circle / 2 - 10).clamp(1.0, double.infinity);
-    final stroke = rs(8);
+    final c = context.colors;
 
     final isTimer = _mode == FocusMode.timer && _targetMs != null;
     final maxMs = isTimer ? _targetMs! : 2 * 60 * 60 * 1000;
     final progress = (_elapsedMs / maxMs).clamp(0.0, 1.0);
     final display = isTimer ? (_targetMs! - _elapsedMs).clamp(0, _targetMs!) : _elapsedMs;
+    final subject = (_contract?.subject ?? '').trim();
+    final camera = _ready && timelapseSupported && _startTime != null;
+
+    // Ring fallback: shown when there's no camera (or while it starts/rests).
+    final ring = Center(
+      child: SizedBox(
+        width: rs(200),
+        height: rs(200),
+        child: CustomPaint(
+          painter: RingPainter(
+            progress: progress,
+            track: Colors.white.withValues(alpha: 0.12),
+            color: c.secondary,
+            strokeWidth: rs(8),
+            radius: rs(90),
+          ),
+        ),
+      ),
+    );
+
+    Widget tag(String text, IconData icon, Color bg, Color fg) => Container(
+      padding: EdgeInsets.symmetric(horizontal: rs(11), vertical: rs(7)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: rs(15), color: fg),
+        SizedBox(width: rs(4)),
+        Text(text, style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: fg)),
+      ]),
+    );
+
+    final (you, ghost) = ghostDayNow(_past, _elapsedMs);
+    final diff = you - ghost;
+    final ghostText = ghost == 0
+        ? null
+        : diff.abs() < 60000
+        ? '과거의 나와 동률'
+        : diff > 0
+        ? '과거의 나보다 +${formatHmCoarse(diff)}'
+        : '과거의 나까지 ${formatHmCoarse(-diff)}';
+
+    final est = _contract?.estimatedMs ?? 0;
+    final rightLines = <String>[
+      if (isTimer) '${formatHmCoarse(_targetMs!)} 중 ${formatHmCoarse(_elapsedMs)}',
+      if (_contract != null)
+        _contract!.targetCount != null
+            ? '학습 계약 · ${_contract!.targetCount}${_contract!.unit ?? ''}'
+            : '학습 계약 · ${_contract!.objective}',
+      if (!isTimer && est > 0) '예상 ${formatHmCoarse(est)}',
+    ];
 
     return PopScope(
-      canPop: false, // the session keeps running; leave via "집중 세션 종료"
+      canPop: false, // the session keeps running; leave via "세션 종료"
       child: Scaffold(
-        backgroundColor: colors.surfaceDark,
+        backgroundColor: c.bg,
         body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-            padding: EdgeInsets.all(rs(24)),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: (box.maxHeight - rs(48)).clamp(0, double.infinity)),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
-                  ),
-                  SizedBox(height: rs(12)),
-                  Text(
-                    (isTimer ? 'Timer' : 'Focus mode').toUpperCase(),
-                    style: TextStyle(fontSize: rs(11), color: wordmarkColor.withValues(alpha: 0.6), letterSpacing: 2),
-                  ),
-                  SizedBox(height: rs(36)),
-                  SizedBox(
-                    width: circle,
-                    height: circle,
-                    child: CustomPaint(
-                      painter: RingPainter(
-                        progress: progress,
-                        track: colors.primary.withValues(alpha: 0.18),
-                        color: colors.primary,
-                        strokeWidth: stroke,
-                        radius: radius,
-                        glowWidth: stroke + 7,
-                        glowColor: colors.heat[2].withValues(alpha: 0.22),
-                      ),
-                      child: Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(rs(20), rs(8), rs(20), rs(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: camera
+                      ? TimelapseStatusPill(sessionId: _sessionId)
+                      : Text(
+                          isTimer ? '타이머' : '집중 모드',
+                          style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: c.textFaint),
+                        ),
+                ),
+                SizedBox(height: rs(14)),
+                Expanded(
+                  child: camera
+                      ? FocusCameraView(
+                          sessionId: _sessionId,
+                          fallback: ring,
+                          topRight: ghostText == null
+                              ? null
+                              : tag(ghostText, Icons.directions_run_rounded, c.secondary, c.onSecondary),
+                          bottomLeft: subject.isEmpty
+                              ? null
+                              : tag(subject, Icons.menu_book_rounded, c.tintStrong, c.ink),
+                        )
+                      : Container(
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(kSharp),
+                          ),
+                          child: ring,
+                        ),
+                ),
+                SizedBox(height: rs(18)),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(isTimer ? '남은 시간' : '집중 시간',
+                              style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: c.textFaint)),
                           Text(
                             _ready ? _formatElapsed(display) : '00:00',
                             style: TextStyle(
-                              fontSize: rs(44).clamp(0, 54),
-                              fontWeight: FontWeight.w600,
-                              color: wordmarkColor,
+                              fontSize: rs(52).clamp(0, 60),
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -2,
+                              height: 1.05,
+                              color: c.text,
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
-                          SizedBox(height: rs(4)),
-                          Text(isTimer ? '남은 시간' : '집중 시간',
-                              style: TextStyle(fontSize: rs(13), color: wordmarkColor.withValues(alpha: 0.6))),
-                        ]),
+                        ],
                       ),
                     ),
-                  ),
-                  SizedBox(height: rs(18)),
-                  if (_ready) _GhostPill(rs: rs, past: _past, elapsedMs: _elapsedMs),
-                  SizedBox(height: rs(22)),
-                  if (_contract != null)
-                    _ContractCard(rs: rs, contract: _contract!, elapsedMs: _elapsedMs),
-                  if (_ready && timelapseSupported && _startTime != null)
-                    TimelapseFocusCard(rs: rs, sessionId: _sessionId, startTime: _startTime!),
-                  Tap(
-                    activeOpacity: 0.85,
-                    onTap: _confirmEnd,
-                    child: Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.symmetric(vertical: rs(18)),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: primaryShadow(colors.primary, opacity: 0.35, blur: 12, dy: 6),
-                      ),
-                      child: Text('집중 세션 종료',
-                          style: TextStyle(
-                              fontSize: rs(16),
-                              color: colors.onPrimary,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.3)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final l in rightLines)
+                          Padding(
+                            padding: EdgeInsets.only(top: rs(2)),
+                            child: Text(l,
+                                style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: c.textFaint)),
+                          ),
+                      ],
                     ),
+                  ],
+                ),
+                SizedBox(height: rs(12)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: SizedBox(
+                    height: rs(8),
+                    child: Stack(children: [
+                      Container(color: c.surface),
+                      AnimatedFractionallySizedBox(
+                        duration: const Duration(milliseconds: 900),
+                        widthFactor: isTimer ? progress : (est > 0 ? (_elapsedMs / est).clamp(0.0, 1.0) : progress),
+                        child: Container(color: c.secondary),
+                      ),
+                    ]),
                   ),
+                ),
+                if (!camera && _ready) ...[
+                  SizedBox(height: rs(12)),
+                  Center(child: _GhostPill(rs: rs, past: _past, elapsedMs: _elapsedMs)),
                 ],
-              ),
+                SizedBox(height: rs(18)),
+                Tap(
+                  activeOpacity: 0.85,
+                  onTap: _confirmEnd,
+                  child: Container(
+                    height: rs(58),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.stop_rounded, color: Colors.white, size: rs(22)),
+                      SizedBox(width: rs(6)),
+                      Text('세션 종료',
+                          style: TextStyle(fontSize: rs(16), color: Colors.white, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ),
+              ],
             ),
-          ),
           ),
         ),
       ),
@@ -441,16 +514,15 @@ class _GhostPill extends StatelessWidget {
     } else {
       text = ahead ? '과거의 나보다 ${formatHmCoarse(diff)} 앞서는 중' : '과거의 나까지 ${formatHmCoarse(-diff)} 남았어요';
     }
-    final accent = ahead ? wordmarkColor : colors.heat[2];
+    final accent = ahead ? colors.text : colors.primary;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       child: Container(
         key: ValueKey(text),
         padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(8)),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
+          color: colors.surface,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -463,89 +535,6 @@ class _GhostPill extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The learning contract the student made before starting.
-class _ContractCard extends StatelessWidget {
-  final Rs rs;
-  final LearningContract contract;
-  final int elapsedMs;
-  const _ContractCard({required this.rs, required this.contract, required this.elapsedMs});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final est = contract.estimatedMs ?? 0;
-    final p = est > 0 ? (elapsedMs / est).clamp(0.0, 1.0) : 0.0;
-    final faint = wordmarkColor.withValues(alpha: 0.55);
-    return Container(
-      width: double.infinity,
-      margin: EdgeInsets.only(bottom: rs(10)),
-      padding: EdgeInsets.all(rs(16)),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(kSharp),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              AppIcon('contract', size: rs(15), color: colors.heat[2]),
-              SizedBox(width: rs(6)),
-              Text('나의 학습 계약',
-                  style: TextStyle(fontSize: rs(11), fontWeight: FontWeight.w700, color: faint, letterSpacing: 0.5)),
-              const Spacer(),
-              if ((contract.subject ?? '').isNotEmpty)
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: rs(8), vertical: rs(3)),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(contract.subject!,
-                      style: TextStyle(fontSize: rs(11), fontWeight: FontWeight.w700, color: wordmarkColor)),
-                ),
-            ],
-          ),
-          SizedBox(height: rs(8)),
-          Text(contract.objective,
-              style: TextStyle(fontSize: rs(16), fontWeight: FontWeight.w700, color: wordmarkColor, height: 1.3)),
-          if (est > 0) ...[
-            SizedBox(height: rs(12)),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: SizedBox(
-                height: rs(5),
-                child: Stack(children: [
-                  Container(color: Colors.white.withValues(alpha: 0.08)),
-                  AnimatedFractionallySizedBox(
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    widthFactor: p,
-                    child: Container(color: colors.heat[2]),
-                  ),
-                ]),
-              ),
-            ),
-            SizedBox(height: rs(6)),
-            Row(
-              children: [
-                Text(
-                  contract.targetCount != null ? '목표 ${contract.targetCount}${contract.unit ?? ''}' : '예상 시간',
-                  style: TextStyle(fontSize: rs(11), color: faint),
-                ),
-                const Spacer(),
-                Text('${formatHmCoarse(elapsedMs)} / ${formatHmCoarse(est)}',
-                    style: TextStyle(fontSize: rs(11), color: faint, fontFeatures: const [FontFeature.tabularFigures()])),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }
