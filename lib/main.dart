@@ -101,7 +101,7 @@ class _MonotaskAppState extends State<MonotaskApp> {
             ),
             builder: (context, child) => Stack(
               children: [
-                if (child != null) child,
+                child ?? const SizedBox.shrink(),
                 if (!_splashDone) SplashOverlay(onDone: () => setState(() => _splashDone = true)),
               ],
             ),
