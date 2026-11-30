@@ -260,7 +260,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
         Container(
           padding: EdgeInsets.all(rs(16)),
           margin: EdgeInsets.only(bottom: rs(18)),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -282,7 +282,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
                 padding: EdgeInsets.all(rs(3)),
                 decoration: BoxDecoration(
                   color: _timerOn ? colors.primary : colors.border,
-                  borderRadius: BorderRadius.circular(rs(14)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 alignment: _timerOn ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
@@ -312,7 +312,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: _timerSeconds == _timerPresets[i] ? colors.primary : colors.surface,
-                      borderRadius: BorderRadius.circular(rs(14)),
+                      borderRadius: BorderRadius.circular(kSharp),
                     ),
                     child: Text('${_timerPresets[i]}초',
                         style: TextStyle(
@@ -361,7 +361,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.primary,
-              borderRadius: BorderRadius.circular(rs(20)),
+              borderRadius: BorderRadius.circular(999),
               boxShadow: primaryShadow(colors.primary),
             ),
             child: Text('퀴즈 시작',
@@ -386,7 +386,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
         padding: EdgeInsets.all(rs(14)),
         decoration: BoxDecoration(
           color: selected ? colors.primary : colors.surface,
-          borderRadius: BorderRadius.circular(rs(18)),
+          borderRadius: BorderRadius.circular(kSharp),
           border: Border.all(color: selected ? colors.primary : Colors.transparent, width: 3),
         ),
         child: Row(children: [
@@ -454,7 +454,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
                         child: Container(
                           padding: EdgeInsets.symmetric(vertical: rs(14), horizontal: rs(28)),
                           decoration:
-                              BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(16))),
+                              BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(999)),
                           child: Text('설정으로 돌아가기',
                               style: TextStyle(
                                   color: colors.onPrimary, fontWeight: FontWeight.w700, fontSize: rs(14))),
@@ -528,7 +528,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(14)),
-              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(rs(18))),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(kSharp)),
               child: Row(children: [
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
@@ -586,7 +586,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
               },
               child: Container(
                 padding: EdgeInsets.all(rs(22)),
-                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(24))),
+                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Text('문제 ${_idx + 1}', style: _label(rs, colors)),
@@ -644,7 +644,7 @@ class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateM
               padding: EdgeInsets.symmetric(vertical: rs(16)),
               decoration: BoxDecoration(
                 color: primary ? colors.primary : colors.surface,
-                borderRadius: BorderRadius.circular(rs(20)),
+                borderRadius: BorderRadius.circular(kSharp),
                 boxShadow: primary ? primaryShadow(colors.primary) : null,
               ),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -787,7 +787,7 @@ class ReviewCard extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(bottom: rs(10)),
       padding: EdgeInsets.all(rs(16)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           width: rs(28),

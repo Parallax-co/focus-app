@@ -398,7 +398,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: colors.primary,
-                        borderRadius: BorderRadius.circular(rs(18)),
+                        borderRadius: BorderRadius.circular(999),
                         boxShadow: primaryShadow(colors.primary, opacity: 0.35, blur: 12, dy: 6),
                       ),
                       child: Text('집중 세션 종료',
@@ -487,7 +487,7 @@ class _ContractCard extends StatelessWidget {
       padding: EdgeInsets.all(rs(16)),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(rs(20)),
+        borderRadius: BorderRadius.circular(kSharp),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Column(
@@ -563,7 +563,7 @@ class _TimerDoneCard extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.symmetric(vertical: rs(12)),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(14))),
+              decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(kSharp)),
               child: Text(label,
                   style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w800, color: colors.primaryDark)),
             ),

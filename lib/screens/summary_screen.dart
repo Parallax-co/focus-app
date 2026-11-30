@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../theme/themes.dart';
 import 'package:go_router/go_router.dart';
 
 import '../services/timelapse.dart';
@@ -137,7 +139,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
     Widget stat(String l, String v) => Expanded(
           child: Container(
             padding: EdgeInsets.all(rs(18)),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l, style: label),
               SizedBox(height: rs(6)),
@@ -156,7 +158,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               padding: EdgeInsets.all(rs(18)),
               decoration: BoxDecoration(
                 color: primary ? colors.primary : colors.surface,
-                borderRadius: BorderRadius.circular(rs(20)),
+                borderRadius: BorderRadius.circular(kSharp),
               ),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 AppIcon(icon, size: rs(16), color: primary ? colors.onPrimary : colors.text),
@@ -212,7 +214,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                     GestureDetector(
                       onTap: () => showPhotoPreview(context, uri),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(rs(14)),
+                        borderRadius: BorderRadius.circular(kSharp),
                         child: SizedBox(width: tile, height: tile, child: PhotoImage(uri)),
                       ),
                     ),
@@ -223,7 +225,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               SizedBox(height: rs(8)),
               Container(
                 padding: EdgeInsets.all(rs(16)),
-                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
                 child: Text(a.noteText.isEmpty ? '작성된 노트가 없습니다.' : a.noteText,
                     style: TextStyle(fontSize: rs(14), color: colors.text, height: 22 / 14)),
               ),
@@ -232,7 +234,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               SizedBox(height: rs(8)),
               Container(
                 padding: EdgeInsets.all(rs(16)),
-                decoration: BoxDecoration(color: colors.surfaceAlt, borderRadius: BorderRadius.circular(rs(18))),
+                decoration: BoxDecoration(color: colors.surfaceAlt, borderRadius: BorderRadius.circular(kSharp)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     AppIcon('sparkles', size: rs(13), color: colors.primary),
@@ -318,7 +320,7 @@ class _SaveToast extends StatelessWidget {
             padding: EdgeInsets.symmetric(vertical: rs(14), horizontal: rs(18)),
             decoration: BoxDecoration(
               color: const Color(0xFF1B2333),
-              borderRadius: BorderRadius.circular(rs(20)),
+              borderRadius: BorderRadius.circular(kSharp),
               boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
             ),
             child: Row(children: [

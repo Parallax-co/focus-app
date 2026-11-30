@@ -376,13 +376,7 @@ List<BoxShadow> primaryShadow(
   double opacity = 0.2,
   double blur = 10,
   double dy = 4,
-}) => [
-  BoxShadow(
-    color: c.withValues(alpha: opacity),
-    blurRadius: blur,
-    offset: Offset(0, dy),
-  ),
-];
+}) => const []; // Flat look: no soft glows under buttons (kept for call sites).
 
 /// Alert.alert equivalent (title + message + 확인).
 Future<void> showAlert(BuildContext context, String title, String message) {

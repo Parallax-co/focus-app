@@ -197,7 +197,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
   Widget _statCard(Rs rs, ThemePalette colors, String label, String value) => Expanded(
         child: Container(
           padding: EdgeInsets.all(rs(18)),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label,
                 style: TextStyle(
@@ -228,7 +228,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
               padding: EdgeInsets.symmetric(vertical: rs(22), horizontal: rs(12)),
               decoration: BoxDecoration(
                 color: primary ? colors.primary : colors.surface,
-                borderRadius: BorderRadius.circular(rs(20)),
+                borderRadius: BorderRadius.circular(kSharp),
                 boxShadow: primary ? primaryShadow(colors.primary) : null,
               ),
               child: Column(children: [
@@ -342,7 +342,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
       padding: EdgeInsets.all(rs(18)),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(20)),
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -463,7 +463,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
             padding: EdgeInsets.symmetric(horizontal: rs(12), vertical: rs(10)),
             decoration: BoxDecoration(
               color: pct >= 100 && _evaluated ? colors.primary : colors.primarySoft,
-              borderRadius: BorderRadius.circular(rs(12)),
+              borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Text(verdict,
                 style: TextStyle(
@@ -496,7 +496,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
           Container(
             padding: EdgeInsets.all(rs(16)),
             margin: EdgeInsets.only(bottom: rs(28)),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(16))),
+            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
             child: Row(children: [
               Container(
                 width: rs(8),
@@ -536,7 +536,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
             decoration: BoxDecoration(
               color: active ? colors.primary : colors.surface,
               border: Border.all(color: active ? colors.primary : colors.border),
-              borderRadius: BorderRadius.circular(rs(14)),
+              borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               AppIcon(icon, size: 18, color: active ? colors.onPrimary : colors.text),
@@ -575,7 +575,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         SizedBox(height: rs(8)),
         Container(
           padding: EdgeInsets.symmetric(horizontal: rs(16), vertical: rs(4)),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(14))),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
           child: TextField(
             controller: _subject,
             maxLength: 20,
@@ -591,7 +591,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         SizedBox(height: rs(20)),
         Container(
           padding: EdgeInsets.all(rs(16)),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ConstrainedBox(
               constraints: BoxConstraints(minHeight: rs(200)),
@@ -623,7 +623,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
               width: tile,
               height: tile,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(rs(14)),
+                borderRadius: BorderRadius.circular(kSharp),
                 child: Stack(fit: StackFit.expand, children: [
                   GestureDetector(
                     onTap: () => showPhotoPreview(context, _photos[i]),
@@ -725,7 +725,7 @@ class _PrimaryButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: colors.primary,
-          borderRadius: BorderRadius.circular(rs(20)),
+          borderRadius: BorderRadius.circular(999),
           boxShadow: shadow ? primaryShadow(colors.primary) : null,
         ),
         child: Text(label,

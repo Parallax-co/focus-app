@@ -104,14 +104,14 @@ class _TimelapseFocusCardState extends State<TimelapseFocusCard> with SingleTick
           padding: EdgeInsets.all(rs(12)),
           decoration: BoxDecoration(
             color: on ? colors.primary.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(rs(20)),
+            borderRadius: BorderRadius.circular(kSharp),
             border: Border.all(
               color: on ? colors.primary.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.08),
             ),
           ),
           child: Row(children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(rs(14)),
+              borderRadius: BorderRadius.circular(kSharp),
               child: Container(
                 width: previewW,
                 height: previewH,
@@ -435,7 +435,7 @@ class _TimelapseActionsState extends State<TimelapseActions> {
                 padding: EdgeInsets.symmetric(vertical: rs(13)),
                 decoration: BoxDecoration(
                   color: primary ? colors.primary : colors.primarySoft,
-                  borderRadius: BorderRadius.circular(rs(14)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   AnimatedSwitcher(
@@ -472,7 +472,7 @@ class _TimelapseActionsState extends State<TimelapseActions> {
             },
             child: Container(
               padding: EdgeInsets.symmetric(vertical: rs(13)),
-              decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(14))),
+              decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(kSharp)),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(Icons.ios_share_rounded, size: rs(17), color: colors.primary),
                 SizedBox(width: rs(6)),
@@ -516,7 +516,7 @@ class TimelapseResultCard extends StatelessWidget {
         return Container(
           margin: EdgeInsets.only(top: rs(16)),
           padding: EdgeInsets.all(rs(18)),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Icon(Icons.timelapse_rounded, size: rs(16), color: colors.primary),

@@ -16,10 +16,10 @@ import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
+import '../widgets/month_calendar.dart';
 import '../widgets/motion.dart';
 
 const _dayLabels = ['월', '화', '수', '목', '금', '토', '일'];
-const _heatWeeks = 18;
 
 enum _LbMode { global, friends, streak }
 
@@ -28,15 +28,6 @@ String _lbTime(int ms) {
   return '${two(t ~/ 3600)}:${two((t % 3600) ~/ 60)}:${two(t % 60)}';
 }
 
-Color _heatColor(int ms, List<Color> heat) {
-  if (ms == 0) return heat[0];
-  final mins = ms / 60000;
-  if (mins < 30) return heat[1];
-  if (mins < 60) return heat[2];
-  if (mins < 120) return heat[3];
-  if (mins < 180) return heat[4];
-  return heat[5];
-}
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -93,7 +84,6 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
   Widget build(BuildContext context) {
     final rs = Rs.of(context);
     final colors = context.colors;
-    final width = MediaQuery.sizeOf(context).width;
 
     if (_loading) {
       return Scaffold(
@@ -183,44 +173,13 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
         ? 0
         : _attempts.map((a) => a.percentage).reduce(math.max);
 
-    // Heatmap
-    final heatPad = rs(20) * 2;
-    final heatGap = rs(3);
-    final cell =
-        ((width - rs(24) * 2 - heatPad - heatGap * (_heatWeeks - 1)) /
-                _heatWeeks)
-            .floorToDouble();
-    final heat = [
-      for (var w = _heatWeeks - 1; w >= 0; w--)
-        [
-          for (var i = 0; i < 7; i++)
-            () {
-              final ts = DateTime(
-                thisMonday.year,
-                thisMonday.month,
-                thisMonday.day - w * 7 + i,
-              ).millisecondsSinceEpoch;
-              return (ts, daily[ts] ?? 0);
-            }(),
-        ],
-    ];
-    final monthLabels = <(String, int)>[];
-    var lastMonth = -1;
-    for (var wi = 0; wi < heat.length; wi++) {
-      final m = DateTime.fromMillisecondsSinceEpoch(heat[wi][0].$1).month;
-      if (m != lastMonth) {
-        monthLabels.add(('$m월', wi));
-        lastMonth = m;
-      }
-    }
-
     Widget sectionCard({required Widget child, VoidCallback? onTap}) {
       final card = Container(
         margin: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(16)),
         padding: EdgeInsets.all(rs(20)),
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(rs(20)),
+          borderRadius: BorderRadius.circular(kSharp),
         ),
         child: child,
       );
@@ -241,8 +200,8 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
           child: Container(
             padding: EdgeInsets.symmetric(vertical: rs(14), horizontal: rs(12)),
             decoration: BoxDecoration(
-              color: green ? colors.primary : colors.surface,
-              borderRadius: BorderRadius.circular(rs(16)),
+              color: green ? colors.secondary : colors.surface,
+              borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Column(
               children: [
@@ -251,7 +210,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                   style: TextStyle(
                     fontSize: rs(18),
                     fontWeight: FontWeight.w800,
-                    color: green ? colors.onPrimary : colors.text,
+                    color: green ? colors.onSecondary : colors.text,
                   ),
                 ),
                 SizedBox(height: rs(4)),
@@ -262,7 +221,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
         );
     TextStyle summaryLabel({bool green = false}) => TextStyle(
       fontSize: rs(10),
-      color: green ? onPrimaryAlpha(0.75) : colors.textFaint,
+      color: green ? colors.onSecondary.withValues(alpha: 0.7) : colors.textFaint,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.4,
     );
@@ -342,7 +301,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                           AppIcon(
                             'fire',
                             size: rs(10),
-                            color: onPrimaryAlpha(0.75),
+                            color: colors.onSecondary.withValues(alpha: 0.7),
                           ),
                           SizedBox(width: rs(4)),
                           Text('연속', style: summaryLabel(green: true)),
@@ -597,7 +556,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                           padding: EdgeInsets.all(rs(2)),
                           decoration: BoxDecoration(
                             color: colors.bg,
-                            borderRadius: BorderRadius.circular(rs(10)),
+                            borderRadius: BorderRadius.circular(kSharp),
                           ),
                           child: Row(
                             children: [
@@ -649,7 +608,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                               padding: EdgeInsets.symmetric(vertical: rs(10)),
                               decoration: BoxDecoration(
                                 color: colors.bg,
-                                borderRadius: BorderRadius.circular(rs(12)),
+                                borderRadius: BorderRadius.circular(kSharp),
                               ),
                               child: Column(
                                 children: [
@@ -736,102 +695,8 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                 ),
               ),
 
-              // ── Heatmap ──
-              sectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('공부 캘린더', style: title()),
-                    Text('진할수록 오래 공부한 날', style: sub()),
-                    SizedBox(height: rs(8)),
-                    SizedBox(
-                      height: rs(14) + rs(6),
-                      child: Stack(
-                        children: [
-                          for (final m in monthLabels)
-                            Positioned(
-                              left: m.$2 * (cell + heatGap),
-                              child: Text(
-                                m.$1,
-                                style: TextStyle(
-                                  fontSize: rs(9),
-                                  color: colors.textFaint,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (var wi = 0; wi < heat.length; wi++) ...[
-                          if (wi > 0) SizedBox(width: heatGap),
-                          Column(
-                            children: [
-                              for (var di = 0; di < 7; di++) ...[
-                                if (di > 0) SizedBox(height: heatGap),
-                                Opacity(
-                                  opacity: heat[wi][di].$1 > todayTs ? 0 : 1,
-                                  child: Container(
-                                    width: cell,
-                                    height: cell,
-                                    decoration: BoxDecoration(
-                                      color: _heatColor(
-                                        heat[wi][di].$2,
-                                        colors.heat,
-                                      ),
-                                      borderRadius: BorderRadius.circular(
-                                        rs(3),
-                                      ),
-                                      border: Border.all(
-                                        color: colors.borderSoft,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                    SizedBox(height: rs(10)),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          '적음',
-                          style: TextStyle(
-                            fontSize: rs(10),
-                            color: colors.textFaint,
-                          ),
-                        ),
-                        for (final c in colors.heat) ...[
-                          SizedBox(width: rs(4)),
-                          Container(
-                            width: cell,
-                            height: cell,
-                            decoration: BoxDecoration(
-                              color: c,
-                              borderRadius: BorderRadius.circular(rs(2)),
-                            ),
-                          ),
-                        ],
-                        SizedBox(width: rs(4)),
-                        Text(
-                          '많음',
-                          style: TextStyle(
-                            fontSize: rs(10),
-                            color: colors.textFaint,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              // ── Study calendar (square day cells with study time) ──
+              sectionCard(child: MonthCalendar(daily: daily)),
             ]),
           ),
         ),
@@ -892,7 +757,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
                 padding: EdgeInsets.all(rs(4)),
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(rs(14)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 child: Row(
                   children: [
@@ -1003,7 +868,7 @@ class _LbRow extends StatelessWidget {
       decoration: full && isMe
           ? BoxDecoration(
               color: colors.primarySoft,
-              borderRadius: BorderRadius.circular(rs(14)),
+              borderRadius: BorderRadius.circular(kSharp),
             )
           : null,
       child: Row(

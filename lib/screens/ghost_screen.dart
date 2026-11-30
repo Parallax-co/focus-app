@@ -200,7 +200,7 @@ class SegmentedControl<T> extends StatelessWidget {
     return Container(
       height: rs(44),
       padding: EdgeInsets.all(rs(4)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(14))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth / values.length;
         return Stack(children: [
@@ -269,7 +269,7 @@ class _RaceHero extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [colors.primary, colors.primaryDark],
         ),
-        borderRadius: BorderRadius.circular(rs(24)),
+        borderRadius: BorderRadius.circular(kSharp),
         boxShadow: primaryShadow(colors.primary, opacity: 0.3, blur: 18, dy: 8),
       ),
       child: Column(
@@ -327,7 +327,7 @@ class _RaceHero extends StatelessWidget {
           SizedBox(height: rs(16)),
           Container(
             padding: EdgeInsets.symmetric(horizontal: rs(12), vertical: rs(10)),
-            decoration: BoxDecoration(color: onPrimaryAlpha(0.1), borderRadius: BorderRadius.circular(rs(12))),
+            decoration: BoxDecoration(color: onPrimaryAlpha(0.1), borderRadius: BorderRadius.circular(kSharp)),
             child: Row(children: [
               AppIcon('flag', size: rs(16), color: on),
               SizedBox(width: rs(8)),
@@ -458,7 +458,7 @@ class _RaceChartCard extends StatelessWidget {
     final colors = context.colors;
     return Container(
       padding: EdgeInsets.fromLTRB(rs(18), rs(18), rs(18), rs(14)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -691,7 +691,7 @@ class _CompareCard extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(rs(18), rs(16), rs(18), rs(6)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(children: [
         Row(children: [
           Expanded(
@@ -735,7 +735,7 @@ class _ChallengeCard extends StatelessWidget {
     final colors = context.colors;
     return Container(
       padding: EdgeInsets.all(rs(18)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           AppIcon('speed', size: rs(18), color: colors.primary),
@@ -761,7 +761,7 @@ class _ChallengeCard extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: value == pct ? colors.primary : colors.bg,
-                      borderRadius: BorderRadius.circular(rs(12)),
+                      borderRadius: BorderRadius.circular(kSharp),
                     ),
                     child: Text(pct == 0 ? '그대로' : '+$pct%',
                         style: TextStyle(
@@ -790,7 +790,7 @@ class _RecordsCard extends StatelessWidget {
 
     Widget tile(String icon, String label, String value, String sub, {double? progress}) => Container(
           padding: EdgeInsets.all(rs(14)),
-          decoration: BoxDecoration(color: colors.bg, borderRadius: BorderRadius.circular(rs(16))),
+          decoration: BoxDecoration(color: colors.bg, borderRadius: BorderRadius.circular(kSharp)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               AppIcon(icon, size: rs(15), color: colors.primary),
@@ -832,7 +832,7 @@ class _RecordsCard extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.all(rs(18)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           AppIcon('trophy', size: rs(18), color: colors.warning),
@@ -956,7 +956,7 @@ class GhostMiniCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.all(rs(18)),
-        decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+        decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Container(

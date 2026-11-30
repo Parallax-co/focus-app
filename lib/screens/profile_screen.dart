@@ -13,7 +13,9 @@ import '../state/theme_controller.dart';
 import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
+import '../services/user_profile.dart';
 import '../widgets/common.dart';
+import '../widgets/goal_sheet.dart';
 import '../widgets/motion.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -165,7 +167,7 @@ class _LoggedOut extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.primary,
-                  borderRadius: BorderRadius.circular(rs(20)),
+                  borderRadius: BorderRadius.circular(999),
                   boxShadow: primaryShadow(colors.primary),
                 ),
                 child: Text(
@@ -188,7 +190,7 @@ class _LoggedOut extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(rs(20)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 child: Text(
                   '회원가입',
@@ -236,7 +238,7 @@ class _LoggedIn extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(rs(20), rs(6), rs(20), rs(6)),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(20)),
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,14 +278,8 @@ class _LoggedIn extends StatelessWidget {
                   height: rs(88),
                   margin: EdgeInsets.only(bottom: rs(14)),
                   decoration: BoxDecoration(
-                    color: colors.primary,
+                    color: colors.primaryDark,
                     shape: BoxShape.circle,
-                    boxShadow: primaryShadow(
-                      colors.primary,
-                      opacity: 0.25,
-                      blur: 14,
-                      dy: 6,
-                    ),
                   ),
                   alignment: Alignment.center,
                   child: Text(
@@ -337,6 +333,15 @@ class _LoggedIn extends StatelessWidget {
             ),
           ),
           section('계정', [
+            _MenuRow(
+              icon: 'flag',
+              label: '하루 목표',
+              value: goalLabel(dailyGoalMs.value),
+              onTap: () async {
+                await showGoalSheet(context);
+                onNameChanged();
+              },
+            ),
             _MenuRow(
               icon: 'user-o',
               label: '프로필 수정',
@@ -438,15 +443,15 @@ class StatPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(
-        color: green ? colors.primary : colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        color: green ? colors.secondary : colors.surface,
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
         children: [
           AppIcon(
             icon,
             size: rs(14),
-            color: green ? onPrimaryAlpha(0.85) : colors.primary,
+            color: green ? colors.onSecondary : colors.primary,
           ),
           const SizedBox(height: 4),
           Text(
@@ -454,7 +459,7 @@ class StatPill extends StatelessWidget {
             style: TextStyle(
               fontSize: rs(17),
               fontWeight: FontWeight.w800,
-              color: green ? colors.onPrimary : colors.text,
+              color: green ? colors.onSecondary : colors.text,
             ),
           ),
           const SizedBox(height: 4),
@@ -462,7 +467,7 @@ class StatPill extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: rs(10),
-              color: green ? onPrimaryAlpha(0.7) : colors.textFaint,
+              color: green ? colors.onSecondary.withValues(alpha: 0.7) : colors.textFaint,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,
             ),
@@ -479,12 +484,14 @@ class _MenuRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool destructive;
   final bool divider;
+  final String? value; // shown in grey before the chevron
   const _MenuRow({
     required this.icon,
     required this.label,
     required this.onTap,
     this.destructive = false,
     this.divider = true,
+    this.value,
   });
 
   _MenuRow withDivider(bool show) => _MenuRow(
@@ -493,6 +500,7 @@ class _MenuRow extends StatelessWidget {
     onTap: onTap,
     destructive: destructive,
     divider: show,
+    value: value,
   );
 
   @override
@@ -530,8 +538,20 @@ class _MenuRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (value != null)
+              Padding(
+                padding: EdgeInsets.only(right: rs(6)),
+                child: Text(
+                  value!,
+                  style: TextStyle(
+                    fontSize: rs(13),
+                    color: colors.textFaint,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             if (!destructive)
-              AppIcon('chevron-forward', size: rs(14), color: colors.border),
+              AppIcon('chevron-forward', size: rs(14), color: colors.textFaint),
           ],
         ),
       ),
@@ -607,7 +627,7 @@ class _Field extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: rs(16), vertical: rs(2)),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(14)),
+        borderRadius: BorderRadius.circular(kSharp),
         border: error ? Border.all(color: colors.danger) : null,
       ),
       child: TextField(
@@ -649,7 +669,7 @@ class _SubmitButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: enabled ? colors.primary : colors.border,
-          borderRadius: BorderRadius.circular(rs(20)),
+          borderRadius: BorderRadius.circular(kSharp),
         ),
         child: Text(
           label,
@@ -1167,7 +1187,7 @@ class _ThemeSheet extends StatelessWidget {
                   margin: EdgeInsets.only(bottom: rs(24)),
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(rs(14)),
+                    borderRadius: BorderRadius.circular(kSharp),
                   ),
                   child: Row(
                     children: [

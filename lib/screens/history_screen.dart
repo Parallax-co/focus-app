@@ -148,7 +148,7 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                 padding: EdgeInsets.symmetric(horizontal: rs(16), vertical: rs(14)),
                 decoration: BoxDecoration(
                   color: colors.primarySoft,
-                  borderRadius: BorderRadius.circular(rs(16)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 child: Row(
                   children: [
@@ -178,7 +178,7 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
               padding: EdgeInsets.symmetric(horizontal: rs(16)),
               decoration: BoxDecoration(
                 color: colors.surface,
-                borderRadius: BorderRadius.circular(rs(14)),
+                borderRadius: BorderRadius.circular(kSharp),
               ),
               child: Row(
                 children: [
@@ -323,7 +323,7 @@ class _SessionCard extends StatelessWidget {
           padding: EdgeInsets.all(rs(16)),
           decoration: BoxDecoration(
             color: colors.surface,
-            borderRadius: BorderRadius.circular(rs(18)),
+            borderRadius: BorderRadius.circular(kSharp),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,7 +333,7 @@ class _SessionCard extends StatelessWidget {
                 height: rs(42),
                 decoration: BoxDecoration(
                   color: colors.primarySoft,
-                  borderRadius: BorderRadius.circular(rs(12)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -629,7 +629,7 @@ class _DetailSheetState extends State<_DetailSheet> {
       padding: EdgeInsets.all(rs(16)),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(16)),
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: child,
     );
@@ -692,7 +692,7 @@ class _DetailSheetState extends State<_DetailSheet> {
           padding: EdgeInsets.fromLTRB(rs(18), rs(18), rs(14), rs(18)),
           decoration: BoxDecoration(
             color: colors.primary,
-            borderRadius: BorderRadius.circular(rs(22)),
+            borderRadius: BorderRadius.circular(kSharp),
             boxShadow: primaryShadow(
               colors.primary,
               opacity: 0.2,
@@ -711,7 +711,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                     height: rs(44),
                     decoration: BoxDecoration(
                       color: on.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(rs(13)),
+                      borderRadius: BorderRadius.circular(kSharp),
                     ),
                     alignment: Alignment.center,
                     child: Text(
@@ -828,7 +828,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                         GestureDetector(
                           onTap: () => showPhotoPreview(context, uri),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(rs(14)),
+                            borderRadius: BorderRadius.circular(kSharp),
                             child: Container(
                               width: tile,
                               height: tile,
@@ -910,7 +910,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: colors.bg,
-                                    borderRadius: BorderRadius.circular(rs(12)),
+                                    borderRadius: BorderRadius.circular(kSharp),
                                   ),
                                   child: Text(
                                     '취소',
@@ -974,7 +974,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                       ),
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(rs(16)),
+                        borderRadius: BorderRadius.circular(kSharp),
                       ),
                       child: Text(
                         hasNote
@@ -1053,7 +1053,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                     padding: EdgeInsets.symmetric(vertical: rs(16)),
                     decoration: BoxDecoration(
                       color: colors.primary,
-                      borderRadius: BorderRadius.circular(rs(16)),
+                      borderRadius: BorderRadius.circular(999),
                       boxShadow: primaryShadow(
                         colors.primary,
                         opacity: 0.2,
@@ -1125,7 +1125,7 @@ class _DetailSheetState extends State<_DetailSheet> {
         padding: EdgeInsets.symmetric(vertical: rs(12), horizontal: rs(14)),
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(rs(14)),
+          borderRadius: BorderRadius.circular(kSharp),
         ),
         child: Row(
           children: [
@@ -1254,7 +1254,7 @@ class _AttemptReview extends StatelessWidget {
                   padding: EdgeInsets.all(rs(20)),
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(rs(18)),
+                    borderRadius: BorderRadius.circular(kSharp),
                   ),
                   child: Column(
                     children: [
@@ -1430,7 +1430,7 @@ class _SummaryView extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(rs(16), rs(14), rs(16), rs(8)),
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(rs(16)),
+              borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

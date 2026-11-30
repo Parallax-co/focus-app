@@ -3,6 +3,8 @@
 // transform); closing shrinks it back into the card.
 import 'package:flutter/material.dart';
 
+import '../theme/themes.dart';
+
 import '../services/stats.dart';
 import '../services/storage.dart';
 import '../utils/format.dart';
@@ -149,7 +151,7 @@ class _HistorySummaryCardState extends State<HistorySummaryCard> {
           padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(18)),
           decoration: BoxDecoration(
             color: colors.primary,
-            borderRadius: BorderRadius.circular(rs(22)),
+            borderRadius: BorderRadius.circular(kSharp),
             boxShadow: primaryShadow(
               colors.primary,
               opacity: 0.22,
@@ -241,7 +243,7 @@ class _ExpandedStats extends StatelessWidget {
       builder: (context, _) {
         final t = _openCurve.transform(animation.value);
         final rect = Rect.lerp(from, to, t)!;
-        final radius = rs(22) + (rs(28) - rs(22)) * t;
+        final radius = kSharp;
         // Details appear once the card has mostly grown, and leave first on close.
         final detailT = const Interval(
           0.45,
@@ -346,7 +348,7 @@ class _Details extends StatelessWidget {
       padding: EdgeInsets.all(rs(16)),
       decoration: BoxDecoration(
         color: on.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(rs(18)),
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,7 +391,7 @@ class _Details extends StatelessWidget {
         padding: EdgeInsets.all(rs(14)),
         decoration: BoxDecoration(
           color: on.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(rs(16)),
+          borderRadius: BorderRadius.circular(kSharp),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -420,7 +420,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             padding: EdgeInsets.all(rs(4)),
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(rs(14)),
+              borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Row(
               children: [
@@ -508,7 +508,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.primary,
-                  borderRadius: BorderRadius.circular(rs(20)),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   _contractOn ? '계약하고 시작하기' : '시작하기',
@@ -544,7 +544,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
             padding: EdgeInsets.symmetric(vertical: rs(10)),
             decoration: BoxDecoration(
               color: sel ? colors.primary : colors.bg,
-              borderRadius: BorderRadius.circular(rs(12)),
+              borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Column(
               children: [
@@ -573,7 +573,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
       padding: EdgeInsets.all(rs(14)),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(18)),
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -585,7 +585,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
                 height: rs(40),
                 decoration: BoxDecoration(
                   color: colors.primarySoft,
-                  borderRadius: BorderRadius.circular(rs(12)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 alignment: Alignment.center,
                 child: AppIcon(
@@ -681,7 +681,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
       padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(13)),
       decoration: BoxDecoration(
         color: colors.bg,
-        borderRadius: BorderRadius.circular(rs(12)),
+        borderRadius: BorderRadius.circular(kSharp),
       ),
       child: TextField(
         controller: c,
@@ -700,7 +700,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
       curve: kMotionCurve,
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(rs(18)),
+        borderRadius: BorderRadius.circular(kSharp),
         border: Border.all(
           color: _contractOn
               ? colors.primary.withValues(alpha: 0.5)
@@ -724,7 +724,7 @@ class _StartSessionSheetState extends State<_StartSessionSheet> {
                     height: rs(40),
                     decoration: BoxDecoration(
                       color: _contractOn ? colors.primary : colors.primarySoft,
-                      borderRadius: BorderRadius.circular(rs(12)),
+                      borderRadius: BorderRadius.circular(kSharp),
                     ),
                     alignment: Alignment.center,
                     child: AppIcon(

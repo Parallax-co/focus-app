@@ -258,7 +258,7 @@ class _RecapHero extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [colors.primary, colors.primaryDark],
         ),
-        borderRadius: BorderRadius.circular(rs(24)),
+        borderRadius: BorderRadius.circular(kSharp),
         boxShadow: primaryShadow(colors.primary, opacity: 0.3, blur: 18, dy: 8),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -351,7 +351,7 @@ class _Empty extends StatelessWidget {
     final colors = context.colors;
     return Container(
       padding: EdgeInsets.symmetric(vertical: rs(28), horizontal: rs(20)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: const OrbiEmpty(
         mood: OrbiMood.normal,
         activity: OrbiActivity.resting,
@@ -386,7 +386,7 @@ class _Timeline extends StatelessWidget {
     }
     return Container(
       padding: EdgeInsets.fromLTRB(rs(16), rs(18), rs(16), rs(8)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: EdgeInsets.only(left: rs(4), bottom: rs(14)),
@@ -469,7 +469,7 @@ class _TimelineRow extends StatelessWidget {
                 SizedBox(height: rs(8)),
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: rs(10), vertical: rs(8)),
-                  decoration: BoxDecoration(color: colors.bg, borderRadius: BorderRadius.circular(rs(12))),
+                  decoration: BoxDecoration(color: colors.bg, borderRadius: BorderRadius.circular(kSharp)),
                   child: Row(children: [
                     AppIcon('contract', size: rs(14), color: c.fulfilled ? colors.primary : colors.textFaint),
                     SizedBox(width: rs(6)),
@@ -548,7 +548,7 @@ class _BucketsCard extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(rs(18), rs(18), rs(18), rs(14)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(period == ReplayPeriod.year ? '월별 공부 시간' : '일별 공부 시간',
             style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.text)),
@@ -614,7 +614,7 @@ class _Highlights extends StatelessWidget {
     Widget tile(String icon, String label, String value, String sub) => Expanded(
           child: Container(
             padding: EdgeInsets.all(rs(14)),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(18))),
+            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 AppIcon(icon, size: rs(15), color: colors.primary),
@@ -666,7 +666,7 @@ class _Subjects extends StatelessWidget {
     final total = recap.totalMs == 0 ? 1 : recap.totalMs;
     return Container(
       padding: EdgeInsets.all(rs(18)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('과목별 시간', style: TextStyle(fontSize: rs(15), fontWeight: FontWeight.w800, color: colors.text)),
         SizedBox(height: rs(12)),
@@ -713,7 +713,7 @@ class _Milestones extends StatelessWidget {
     final colors = context.colors;
     return Container(
       padding: EdgeInsets.all(rs(18)),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(rs(20))),
+      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           AppIcon('trophy', size: rs(18), color: colors.warning),
@@ -730,7 +730,7 @@ class _Milestones extends StatelessWidget {
                 Container(
                   width: rs(38),
                   height: rs(38),
-                  decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(rs(12))),
+                  decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(kSharp)),
                   alignment: Alignment.center,
                   child: AppIcon(items[i].icon, size: rs(19), color: colors.primary),
                 ),

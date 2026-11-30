@@ -1,6 +1,8 @@
 // app/friends.tsx — search users by email, send/accept/decline/cancel
 // requests, list friends (tap → friend profile).
 import 'package:flutter/material.dart';
+
+import '../theme/themes.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router.dart';
@@ -141,7 +143,7 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
         padding: EdgeInsets.all(rs(14)),
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(rs(16)),
+          borderRadius: BorderRadius.circular(kSharp),
         ),
         child: Row(
           children: [
@@ -228,7 +230,7 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
                       ),
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(rs(14)),
+                        borderRadius: BorderRadius.circular(kSharp),
                       ),
                       child: TextField(
                         controller: _email,
@@ -252,7 +254,7 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: colors.primary,
-                        borderRadius: BorderRadius.circular(rs(14)),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: _searching
                           ? SizedBox(
@@ -292,7 +294,7 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
                 padding: EdgeInsets.all(rs(16)),
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(rs(16)),
+                  borderRadius: BorderRadius.circular(kSharp),
                 ),
                 child: Row(
                   children: [
@@ -346,7 +348,7 @@ class _FriendsScreenState extends State<FriendsScreen> with RouteFocusReload {
                         ),
                         decoration: BoxDecoration(
                           color: colors.primary,
-                          borderRadius: BorderRadius.circular(rs(12)),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           _sending ? '...' : '친구 요청',

@@ -2,6 +2,8 @@
 // they marked public.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import '../theme/themes.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router.dart';
@@ -91,7 +93,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
           padding: EdgeInsets.all(rs(16)),
           decoration: BoxDecoration(
             color: colors.surfaceAlt,
-            borderRadius: BorderRadius.circular(rs(18)),
+            borderRadius: BorderRadius.circular(kSharp),
           ),
           child: SelectableText(
             t,
@@ -402,7 +404,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                                 padding: EdgeInsets.all(rs(14)),
                                 decoration: BoxDecoration(
                                   color: colors.surface,
-                                  borderRadius: BorderRadius.circular(rs(16)),
+                                  borderRadius: BorderRadius.circular(kSharp),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
