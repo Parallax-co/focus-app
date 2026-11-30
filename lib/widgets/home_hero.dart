@@ -159,9 +159,20 @@ class HomeHero extends StatelessWidget {
     final orbiX = w * 0.77;
     final orbiTop = surfaceY(orbiX) - orbiH * 0.93;
 
-    return SafeArea(
-      bottom: false,
+    // No SafeArea: the page scrolls up under the status bar over the one
+    // continuous sky and softly fades out there, instead of being cut off at
+    // a hard edge.
+    final top = MediaQuery.paddingOf(context).top;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0x00000000), Color(0xFF000000)],
+        stops: [top * 0.6 / r.height, (top + rs(16)) / r.height],
+      ).createShader(r),
       child: SingleChildScrollView(
+        padding: EdgeInsets.only(top: top),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
