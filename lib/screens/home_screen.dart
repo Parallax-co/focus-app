@@ -1,4 +1,4 @@
-// app/index.tsx — greeting, today's progress ring, start button, week/streak
+// app/index.tsx — time-of-day hero (greeting, Orbi, today's orbit ring), start button, week/streak
 // cards and the last 3 study days.
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -16,19 +16,13 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/duration_picker.dart';
+import '../widgets/home_hero.dart';
 import '../widgets/login_required.dart';
 import '../widgets/motion.dart';
 import 'focus_screen.dart';
 import 'ghost_screen.dart';
 
 const dailyGoalMs = 3 * 60 * 60 * 1000; // 3 hours
-
-String _greeting() {
-  final h = DateTime.now().hour;
-  if (h < 12) return '좋은 아침이에요';
-  if (h < 18) return '좋은 오후예요';
-  return '좋은 저녁이에요';
-}
 
 class _StudyStats {
   final int todayMs;
@@ -143,11 +137,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
     final rs = Rs.of(context);
     final colors = context.colors;
     final st = _stats;
-    final progress = (st.todayMs / dailyGoalMs).clamp(0.0, 1.0);
-    final pct = (progress * 100).round();
-    final circleSize = rs(120).clamp(32.0, 160.0);
-    final radius = (circleSize / 2 - 8).clamp(1.0, double.infinity);
-    final stroke = rs(8);
 
     TextStyle smallTitle() => TextStyle(
       color: colors.textFaint,
@@ -174,96 +163,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: staggered([
-              SizedBox(height: rs(16)),
-              Text(
-                _greeting(),
-                style: TextStyle(
-                  color: colors.textFaint,
-                  fontSize: rs(13),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox(height: rs(4)),
-              Text(
-                '집중할 준비 됐나요?',
-                style: TextStyle(
-                  fontSize: rs(28).clamp(0, 36),
-                  fontWeight: FontWeight.bold,
-                  color: colors.text,
-                ),
-              ),
-              SizedBox(height: rs(24)),
-
-              // Today ring
-              Container(
-                padding: EdgeInsets.all(rs(20)),
-                margin: EdgeInsets.only(bottom: rs(16)),
-                decoration: card(20),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: circleSize,
-                      height: circleSize,
-                      child: GrowIn(
-                        value: _loading ? 0 : progress,
-                        builder: (context, ringProgress) => CustomPaint(
-                          painter: RingPainter(
-                            progress: ringProgress,
-                            track: colors.border,
-                            color: colors.primary,
-                            strokeWidth: stroke,
-                            radius: radius,
-                          ),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_loading)
-                                  Text(
-                                    '...',
-                                    style: TextStyle(
-                                      fontSize: rs(20).clamp(0, 28),
-                                      fontWeight: FontWeight.bold,
-                                      color: colors.text,
-                                    ),
-                                  )
-                                else
-                                  CountUp(
-                                    value: st.todayMs,
-                                    format: (v) => formatMs(v.round()),
-                                    style: TextStyle(
-                                      fontSize: rs(20).clamp(0, 28),
-                                      fontWeight: FontWeight.bold,
-                                      color: colors.text,
-                                    ),
-                                  ),
-                                Text(
-                                  '오늘',
-                                  style: TextStyle(
-                                    color: colors.textFaint,
-                                    fontSize: rs(12),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: rs(4) + rs(8)),
-                    Text(
-                      _loading
-                          ? '학습 기록을 불러오는 중...'
-                          : st.todayMs == 0
-                          ? '아직 세션이 없어요 — 시작해볼까요!'
-                          : '오늘 목표의 $pct%를 달성했어요',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: colors.textMuted,
-                        fontSize: rs(13),
-                      ),
-                    ),
-                  ],
+              SizedBox(height: rs(12)),
+              // Time-of-day sky, Orbi on the planet, today's orbit ring + goal
+              Padding(
+                padding: EdgeInsets.only(bottom: rs(16)),
+                child: HomeHero(
+                  todayMs: st.todayMs,
+                  goalMs: dailyGoalMs,
+                  loading: _loading,
                 ),
               ),
 

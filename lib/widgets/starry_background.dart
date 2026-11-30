@@ -35,7 +35,12 @@ class NightSky extends StatelessWidget {
 class StarryBackground extends StatefulWidget {
   /// Paint the daytime sky instead of the night one.
   final bool day;
-  const StarryBackground({super.key, this.day = false});
+
+  /// Paints something else on the same shared clock, laid out against this
+  /// box rather than the whole screen (the home page's time-of-day sky).
+  final CustomPainter Function(ValueNotifier<double> time, Size box)? painter;
+
+  const StarryBackground({super.key, this.day = false, this.painter});
 
   @override
   State<StarryBackground> createState() => _StarryBackgroundState();
@@ -75,12 +80,23 @@ class _StarryBackgroundState extends State<StarryBackground>
 
   @override
   Widget build(BuildContext context) {
+    final custom = widget.painter;
+    if (custom != null) {
+      return RepaintBoundary(
+        child: LayoutBuilder(
+          builder: (_, c) => CustomPaint(
+            size: c.biggest,
+            painter: custom(_time, c.biggest),
+          ),
+        ),
+      );
+    }
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
         painter: widget.day
             ? DaySkyPainter(_time, MediaQuery.sizeOf(context))
-            : _SkyPainter(_time, MediaQuery.sizeOf(context)),
+            : NightSkyPainter(_time, MediaQuery.sizeOf(context)),
       ),
     );
   }
@@ -137,16 +153,34 @@ final List<_Star> _stars = () {
   return out;
 }();
 
-class _SkyPainter extends CustomPainter {
+class NightSkyPainter extends CustomPainter {
   final ValueNotifier<double> time;
   // Stars are laid out against the full screen, not this box, so every page
   // shows the same sky whatever its own size.
   final Size screen;
-  _SkyPainter(this.time, this.screen) : super(repaint: time);
 
-  static const _top = Color(0xFF080C18);
-  static const _mid = Color(0xFF0E1422); // dark palette bg
-  static const _bottom = Color(0xFF141E38);
+  /// Sky gradient, top to bottom (the default is the dark-mode night sky).
+  final List<Color> gradient;
+
+  /// Stars fade out toward the bottom (dusk: the low sky is still bright).
+  final bool starsFadeLow;
+
+  /// Milky Way haze and shooting stars (full night only).
+  final bool deepSky;
+
+  NightSkyPainter(
+    this.time,
+    this.screen, {
+    this.gradient = defaultGradient,
+    this.starsFadeLow = false,
+    this.deepSky = true,
+  }) : super(repaint: time);
+
+  static const defaultGradient = [
+    Color(0xFF080C18),
+    Color(0xFF0E1422), // dark palette bg
+    Color(0xFF141E38),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -158,12 +192,13 @@ class _SkyPainter extends CustomPainter {
         ..shader = ui.Gradient.linear(
           Offset.zero,
           Offset(0, screen.height),
-          const [_top, _mid, _bottom],
-          const [0.0, 0.55, 1.0],
+          gradient,
+          gradient.length == 3 ? const [0.0, 0.55, 1.0] : null,
         ),
     );
 
     // Faint Milky Way haze.
+    if (deepSky) {
     canvas.save();
     canvas.translate(screen.width * 0.5, screen.height * 0.33);
     canvas.rotate(math.atan2(screen.height * 0.55, screen.width));
@@ -178,6 +213,7 @@ class _SkyPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
     );
     canvas.restore();
+    }
 
     final dot = Paint();
     final glow = Paint()
@@ -186,7 +222,9 @@ class _SkyPainter extends CustomPainter {
       final p = Offset(s.x * screen.width, s.y * screen.height);
       if (!rect.inflate(4).contains(p)) continue;
       final tw = 0.5 + 0.5 * math.sin(2 * math.pi * (s.speed * t + s.phase));
-      final a = s.base * (0.4 + 0.6 * tw);
+      var a = s.base * (0.4 + 0.6 * tw);
+      if (starsFadeLow) a *= (1 - s.y * 1.6).clamp(0.0, 1.0);
+      if (a <= 0.01) continue;
       final col = s.warm ? const Color(0xFFFFE6C4) : const Color(0xFFE8EFFF);
       if (s.r > 1.2) {
         glow.color = col.withValues(alpha: a * 0.35);
@@ -196,7 +234,7 @@ class _SkyPainter extends CustomPainter {
       canvas.drawCircle(p, s.r, dot);
     }
 
-    _shootingStar(canvas, t);
+    if (deepSky) _shootingStar(canvas, t);
   }
 
   // One faint shooting star every 14 s, on a path picked from the cycle number.
@@ -230,5 +268,6 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter old) => old.screen != screen;
+  bool shouldRepaint(NightSkyPainter old) =>
+      old.screen != screen || old.gradient != gradient;
 }

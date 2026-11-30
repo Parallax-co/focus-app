@@ -52,13 +52,35 @@ const _wisps = [
 class DaySkyPainter extends CustomPainter {
   final ValueNotifier<double> time;
   final Size screen;
-  DaySkyPainter(this.time, this.screen) : super(repaint: time);
 
-  static const _top = Color(0xFFB4CDF0);
-  static const _mid = Color(0xFFCCDDF5);
-  static const _bottom = Color(0xFFDCE6F5); // a shade under the cards
+  /// Sky gradient, top to bottom (the default is the light-mode day sky).
+  final List<Color> gradient;
 
-  Offset get _sun => Offset(screen.width * 0.86, screen.height * 0.05);
+  /// Sun position as fractions of [screen].
+  final Offset sunAt;
+
+  /// Draw the pale daytime moon.
+  final bool moon;
+
+  /// Scales the sun's rays and glow (1 = the full-page look).
+  final double sunStrength;
+
+  DaySkyPainter(
+    this.time,
+    this.screen, {
+    this.gradient = defaultGradient,
+    this.sunAt = const Offset(0.86, 0.05),
+    this.moon = true,
+    this.sunStrength = 1,
+  }) : super(repaint: time);
+
+  static const defaultGradient = [
+    Color(0xFFB4CDF0),
+    Color(0xFFCCDDF5),
+    Color(0xFFDCE6F5), // a shade under the cards
+  ];
+
+  Offset get _sun => Offset(screen.width * sunAt.dx, screen.height * sunAt.dy);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -70,15 +92,15 @@ class DaySkyPainter extends CustomPainter {
         ..shader = ui.Gradient.linear(
           Offset.zero,
           Offset(0, screen.height),
-          const [_top, _mid, _bottom],
-          const [0.0, 0.45, 1.0],
+          gradient,
+          gradient.length == 3 ? const [0.0, 0.45, 1.0] : null,
         ),
     );
 
     canvas.save();
     canvas.clipRect(rect);
     _sunAndRays(canvas, t);
-    _moon(canvas, t);
+    if (moon) _moon(canvas, t);
     _haze(canvas, t);
     _sparkleField(canvas, t, rect);
     _glint(canvas, t);
@@ -109,7 +131,7 @@ class DaySkyPainter extends CustomPainter {
         path,
         Paint()
           ..shader = ui.Gradient.radial(c, reach, [
-            Colors.white.withValues(alpha: 0.42 * pulse),
+            Colors.white.withValues(alpha: 0.42 * pulse * sunStrength),
             Colors.white.withValues(alpha: 0),
           ]),
       );
@@ -117,15 +139,15 @@ class DaySkyPainter extends CustomPainter {
 
     // Warm glow, gently breathing.
     final breathe = 1 + 0.05 * math.sin(2 * math.pi * t / 7);
-    final glowR = w * 0.62 * breathe;
+    final glowR = w * 0.62 * breathe * (0.5 + 0.5 * sunStrength);
     canvas.drawCircle(
       c,
       glowR,
       Paint()
-        ..shader = ui.Gradient.radial(c, glowR, const [
-          Color(0xE6FFF8E8),
-          Color(0x66FFF1D2),
-          Color(0x00FFF1D2),
+        ..shader = ui.Gradient.radial(c, glowR, [
+          const Color(0xFFFFF8E8).withValues(alpha: 0.9 * sunStrength),
+          const Color(0xFFFFF1D2).withValues(alpha: 0.4 * sunStrength),
+          const Color(0x00FFF1D2),
         ], const [
           0.0,
           0.28,
@@ -257,5 +279,6 @@ class DaySkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(DaySkyPainter old) => old.screen != screen;
+  bool shouldRepaint(DaySkyPainter old) =>
+      old.screen != screen || old.gradient != gradient || old.sunAt != sunAt;
 }
