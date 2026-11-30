@@ -1,4 +1,6 @@
-// The app's colour palette: one navy-blue theme in light and dark modes.
+// The app's colour palette: Orbit blue with a moon-yellow accent, light and dark.
+// Shape rule: containers (cards, tiles, calendar) have sharp ~2px corners;
+// things you tap or that stand for a person (buttons, avatars) are round.
 import 'package:flutter/material.dart';
 
 class ThemePalette {
@@ -19,6 +21,11 @@ class ThemePalette {
   final Color danger;
   final Color warning;
   final List<Color> heat; // heatmap scale (6, low → high)
+  final Color secondary; // moon yellow: highlights only (goal ring, today, records)
+  final Color onSecondary;
+  final Color tint; // pale blue card fill
+  final Color tintStrong; // stronger blue tint
+  final Color ink; // near-black panel (featured card, dark buttons)
 
   const ThemePalette({
     required this.bg,
@@ -38,6 +45,11 @@ class ThemePalette {
     required this.danger,
     required this.warning,
     required this.heat,
+    this.secondary = const Color(0xFFFFD95C),
+    this.onSecondary = const Color(0xFF111526),
+    required this.tint,
+    required this.tintStrong,
+    required this.ink,
   });
 }
 
@@ -69,42 +81,48 @@ const _softBorderD = Color.fromRGBO(255, 255, 255, 0.06);
 final blue = ThemeMeta(
   label: '블루',
   light: ThemePalette(
-    bg: _c(0xF4F6FA),
-    pageBg: const Color(0x00000000),
-    surface: _c(0xE9EEF6),
-    surfaceAlt: _c(0xDCE3EF),
+    bg: _c(0xFFFFFF),
+    pageBg: _c(0xFFFFFF),
+    surface: _c(0xF1F3F7),
+    surfaceAlt: _c(0xE3E6EE),
     surfaceDark: _c(0x0A1228),
-    primary: _c(0x1E3F8F),
-    primaryDark: _c(0x152E6B),
-    primarySoft: _rgba(30, 63, 143, 0.10),
+    primary: _c(0x2350C8),
+    primaryDark: _c(0x1A3E9E),
+    primarySoft: _rgba(35, 80, 200, 0.10),
     onPrimary: _c(0xFFFFFF),
-    text: _c(0x0F1B33),
-    textMuted: _c(0x55657F),
-    textFaint: _c(0x93A1B8),
-    border: _c(0xD8E0EC),
+    text: _c(0x111526),
+    textMuted: _c(0x6B7182),
+    textFaint: _c(0x8B90A0),
+    border: _c(0xE3E6EE),
     borderSoft: _softBorderL,
     danger: _dangerL,
     warning: _warningL,
-    heat: [_c(0xE9EEF6), _c(0xC3CFE6), _c(0x8A9FCB), _c(0x1E3F8F), _c(0x152E6B), _c(0x0C1C45)],
+    heat: [_c(0xF1F3F7), _c(0xDCE6FF), _c(0xB3CAFF), _c(0x2350C8), _c(0x1A3E9E), _c(0x141A33)],
+    tint: _c(0xDCE6FF),
+    tintStrong: _c(0xB3CAFF),
+    ink: _c(0x141A33),
   ),
   dark: ThemePalette(
-    bg: _c(0x0E1422),
-    pageBg: const Color(0x00000000),
-    surface: _c(0x182033),
-    surfaceAlt: _c(0x222C42),
+    bg: _c(0x121A36),
+    pageBg: _c(0x121A36),
+    surface: _c(0x1E2748),
+    surfaceAlt: _c(0x2C3760),
     surfaceDark: _c(0x070B16),
-    primary: _c(0x5F82C9),
-    primaryDark: _c(0x4A6CB0),
-    primarySoft: _rgba(95, 130, 201, 0.18),
-    onPrimary: _c(0xF2F6FF),
-    text: _c(0xE6ECF7),
-    textMuted: _c(0x98A6BE),
-    textFaint: _c(0x59667D),
-    border: _c(0x2A3449),
+    primary: _c(0x3A66E0),
+    primaryDark: _c(0x2C55C8),
+    primarySoft: _rgba(58, 102, 224, 0.20),
+    onPrimary: _c(0xFFFFFF),
+    text: _c(0xFFFFFF),
+    textMuted: _c(0xA3ABC6),
+    textFaint: _c(0x8E97B8),
+    border: _c(0x2C3760),
     borderSoft: _softBorderD,
     danger: _dangerD,
     warning: _warningD,
-    heat: [_c(0x182033), _c(0x1F2E50), _c(0x2B4277), _c(0x4A6CB0), _c(0x7D9AD6), _c(0xADC1E8)],
+    heat: [_c(0x1E2748), _c(0x2C3760), _c(0xB3CAFF), _c(0x3A66E0), _c(0x2C55C8), _c(0xFFFFFF)],
+    tint: _c(0xDCE6FF),
+    tintStrong: _c(0xB3CAFF),
+    ink: _c(0x0B1028),
   ),
 );
 
@@ -118,3 +136,6 @@ const Color wordmarkColor = Color(0xFFE6EDFA);
 
 /// Text colour on primary buttons at reduced opacity.
 Color onPrimaryAlpha(double a) => Color.fromRGBO(255, 255, 255, a);
+
+/// Corner radius for containers (cards, tiles, panels): sharp on purpose.
+const double kSharp = 2;

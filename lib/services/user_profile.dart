@@ -33,3 +33,47 @@ Stream<User?> watchAuthAndSyncProfile() {
     return user;
   });
 }
+
+// ─── Daily goal (하루 목표) ──────────────────────────────────────────────────
+// Stored on users/{uid}.dailyGoalMs; 3 hours until the person picks another.
+// The streak only counts days that reach it.
+
+const int defaultDailyGoalMs = 3 * 60 * 60 * 1000;
+
+/// Current goal; screens listen to this so a change shows up everywhere.
+final dailyGoalMs = ValueNotifier<int>(defaultDailyGoalMs);
+
+Future<int> loadDailyGoal() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return dailyGoalMs.value;
+  try {
+    final snap = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    final v = snap.data()?['dailyGoalMs'];
+    if (v is int && v > 0) dailyGoalMs.value = v;
+  } catch (e) {
+    debugPrint('loadDailyGoal failed: $e');
+  }
+  return dailyGoalMs.value;
+}
+
+Future<void> saveDailyGoal(int ms) async {
+  dailyGoalMs.value = ms;
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return;
+  await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+    {'dailyGoalMs': ms},
+    SetOptions(merge: true),
+  );
+}
+
+/// "3시간", "2시간 30분", "45분"
+String goalLabel(int ms) {
+  final mins = ms ~/ 60000;
+  final h = mins ~/ 60, m = mins % 60;
+  if (h > 0 && m > 0) return '$h시간 $m분';
+  if (h > 0) return '$h시간';
+  return '$m분';
+}

@@ -1,11 +1,11 @@
-// Bottom tab bar from app/_layout.tsx (홈 · 기록 · 친구 · 통계 · 프로필).
+// Bottom tab bar: 홈 · 기록 · ▶ (start focus) · 친구 · 통계.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../state/theme_controller.dart';
-import 'app_icon.dart';
-import 'starry_background.dart';
+import '../screens/home_screen.dart';
+import 'common.dart';
 
 /// Screens inside the shell can hide the tab bar (summary does while loading).
 final hideTabBar = ValueNotifier<bool>(false);
@@ -14,89 +14,113 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell shell;
   const AppShell({super.key, required this.shell});
 
+  // 프로필 isn't a tab any more: it opens from the avatar on home. Its branch
+  // (index 4) still exists so the profile keeps its own navigation stack.
   static const _tabs = [
-    ('홈', 'home'),
-    ('기록', 'history'),
-    ('친구', 'people'),
-    ('통계', 'stats'),
-    ('프로필', 'user'),
+    ('홈', Icons.home_rounded, Icons.home_outlined, 0),
+    ('기록', Icons.history_rounded, Icons.history_rounded, 1),
+    null, // centre ▶: start a focus session
+    ('친구', Icons.group_rounded, Icons.group_outlined, 2),
+    ('통계', Icons.bar_chart_rounded, Icons.bar_chart_rounded, 3),
   ];
 
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeController>();
     final colors = theme.colors;
-    final dark = theme.isDark;
-    final bg = dark ? colors.bg : colors.primary;
-    final active = dark ? colors.primary : colors.onPrimary;
-    final inactive = dark
-        ? colors.textFaint
-        : const Color.fromRGBO(255, 255, 255, 0.55);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return NightSky(
-      child: Scaffold(
-        backgroundColor: colors.pageBg,
-        body: _TabFade(index: shell.currentIndex, child: shell),
-        bottomNavigationBar: ValueListenableBuilder<bool>(
-          valueListenable: hideTabBar,
-          builder: (context, hidden, _) {
-            if (hidden) return const SizedBox.shrink();
-            return Container(
-              decoration: BoxDecoration(
-                color: bg,
-                border: Border(
-                  top: BorderSide(
-                    color: dark
-                        ? const Color.fromRGBO(255, 255, 255, 0.08)
-                        : colors.primaryDark,
-                  ),
-                ),
-              ),
-              padding: EdgeInsets.only(top: 6, bottom: 6 + bottomInset),
-              child: SizedBox(
-                height: 62,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < _tabs.length; i++)
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => shell.goBranch(
-                            i,
-                            initialLocation: i == shell.currentIndex,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AppIcon(
-                                _tabs[i].$2,
-                                size: 25,
-                                color: i == shell.currentIndex
-                                    ? active
-                                    : inactive,
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _tabs[i].$1,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: i == shell.currentIndex
-                                      ? active
-                                      : inactive,
+    return Scaffold(
+      backgroundColor: colors.bg,
+      body: _TabFade(index: shell.currentIndex, child: shell),
+      bottomNavigationBar: ValueListenableBuilder<bool>(
+        valueListenable: hideTabBar,
+        builder: (context, hidden, _) {
+          if (hidden) return const SizedBox.shrink();
+          return Container(
+            decoration: BoxDecoration(
+              color: colors.bg,
+              border: Border(top: BorderSide(color: colors.border)),
+            ),
+            padding: EdgeInsets.only(top: 8, bottom: 8 + bottomInset),
+            child: SizedBox(
+              height: 60,
+              child: Row(
+                children: [
+                  for (final t in _tabs)
+                    Expanded(
+                      child: t == null
+                          ? Center(
+                              child: Tap(
+                                onTap: () => startFocusFlow(context),
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: colors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 32,
+                                    color: colors.onPrimary,
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                            )
+                          : _TabItem(
+                              label: t.$1,
+                              icon: shell.currentIndex == t.$4 ? t.$2 : t.$3,
+                              active: shell.currentIndex == t.$4,
+                              onTap: () => shell.goBranch(
+                                t.$4,
+                                initialLocation: t.$4 == shell.currentIndex,
+                              ),
+                            ),
+                    ),
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TabItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool active;
+  final VoidCallback onTap;
+  const _TabItem({
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final c = active ? colors.text : colors.textFaint;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 25, color: c),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+              color: c,
+            ),
+          ),
+        ],
       ),
     );
   }

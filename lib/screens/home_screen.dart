@@ -16,64 +16,107 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/duration_picker.dart';
-import '../widgets/home_hero.dart';
+import '../services/user_profile.dart';
+import '../widgets/goal_sheet.dart';
+import '../widgets/home_parts.dart';
 import '../widgets/login_required.dart';
 import '../widgets/motion.dart';
 import 'focus_screen.dart';
-import 'ghost_screen.dart';
-
-const dailyGoalMs = 3 * 60 * 60 * 1000; // 3 hours
 
 class _StudyStats {
   final int todayMs;
   final int weekMs;
+  final int vsLastWeekMs; // this week so far minus last week at the same point
   final int streakDays;
-  final List<(String, int)> recent;
+  final List<Session> recent; // newest first
+  final List<int> thisWeek; // ms per day, Mon..Sun
+  final List<int> lastWeek;
   final List<Session> sessions;
   const _StudyStats(
     this.todayMs,
     this.weekMs,
+    this.vsLastWeekMs,
     this.streakDays,
     this.recent,
+    this.thisWeek,
+    this.lastWeek,
     this.sessions,
   );
-  static const empty = _StudyStats(0, 0, 0, [], []);
+  static const empty = _StudyStats(0, 0, 0, 0, [], [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], []);
 }
 
-/// hooks/useStudyStats.ts
 Future<_StudyStats> _computeStats() async {
   final sessions = await getSessions();
+  final goal = await loadDailyGoal();
   final now = DateTime.now();
-  final todayStart = startOfDay(now.millisecondsSinceEpoch);
+  final nowMs = now.millisecondsSinceEpoch;
+  final todayStart = startOfDay(nowMs);
   final weekStart = weekMonday(now).millisecondsSinceEpoch;
+  final lastWeekStart = addDays(weekStart, -7);
 
-  var todayMs = 0, weekMs = 0;
-  final daily = <int, int>{};
-  for (final s in sessions) {
-    final day = startOfDay(s.startTime);
-    if (day == todayStart) todayMs += s.durationMs;
-    if (s.startTime >= weekStart) weekMs += s.durationMs;
-    daily[day] = (daily[day] ?? 0) + s.durationMs;
-  }
+  final daily = dailyTotals(sessions);
+  final thisWeek = [for (var i = 0; i < 7; i++) daily[addDays(weekStart, i)] ?? 0];
+  final lastWeek = [for (var i = 0; i < 7; i++) daily[addDays(lastWeekStart, i)] ?? 0];
+  final todayMs = daily[todayStart] ?? 0;
+  final weekMs = studiedBetween(sessions, weekStart, nowMs);
+  final lastWeekByNow = studiedBetween(sessions, lastWeekStart, nowMs - 7 * dayMs);
 
-  // Streak: consecutive days ending today that hit the daily goal.
+  // Streak: consecutive days that hit the daily goal. Today counts once it's
+  // reached; until then the streak runs up to yesterday.
   var streak = 0;
-  var check = todayStart;
-  while ((daily[check] ?? 0) >= dailyGoalMs) {
+  var check = todayMs >= goal ? todayStart : prevDay(todayStart);
+  while ((daily[check] ?? 0) >= goal) {
     streak++;
     check = prevDay(check);
   }
 
-  String label(int day) {
-    final diff = ((todayStart - day) / dayMs).round();
-    if (diff == 0) return '오늘';
-    if (diff == 1) return '어제';
-    return weekdayKo(DateTime.fromMillisecondsSinceEpoch(day));
-  }
+  final recent = [...sessions]..sort((a, b) => b.startTime.compareTo(a.startTime));
+  return _StudyStats(
+    todayMs,
+    weekMs,
+    weekMs - lastWeekByNow,
+    streak,
+    recent.take(2).toList(),
+    thisWeek,
+    lastWeek,
+    sessions,
+  );
+}
 
-  final days = daily.keys.toList()..sort((a, b) => b.compareTo(a));
-  final recent = days.take(3).map((d) => (label(d), daily[d]!)).toList();
-  return _StudyStats(todayMs, weekMs, streak, recent, sessions);
+String _dayLabel(int ts) {
+  final today = startOfDay(DateTime.now().millisecondsSinceEpoch);
+  final diff = ((today - startOfDay(ts)) / dayMs).round();
+  if (diff == 0) return '오늘';
+  if (diff == 1) return '어제';
+  return weekdayKo(DateTime.fromMillisecondsSinceEpoch(ts));
+}
+
+/// Opens the start sheet (stopwatch/timer, learning contract, face mask) and
+/// pushes the focus screen. Used by the home card and the ▶ in the tab bar.
+Future<void> startFocusFlow(BuildContext context, [List<Session>? sessions]) async {
+  final loggedIn = context.read<User?>() != null;
+  if (!loggedIn) {
+    if (await showLoginRequired(context) && context.mounted) context.go('/profile');
+    return;
+  }
+  final recent = recentSubjects(sessions ?? await getSessions());
+  if (!context.mounted) return;
+  final result = await showAppSheet<StartChoice>(
+    context,
+    barrier: const Color.fromRGBO(0, 0, 0, 0.45),
+    builder: (_) => _StartSessionSheet(recentSubjects: recent),
+  );
+  if (result == null || !context.mounted) return;
+  await context.push(
+    '/focus',
+    extra: FocusArgs(
+      sessionId: DateTime.now().millisecondsSinceEpoch.toString(),
+      mode: result.$1,
+      targetMs: result.$1 == FocusMode.timer ? result.$2 : null,
+      contract: result.$3,
+      faceMask: result.$4,
+    ),
+  );
 }
 
 class HomeScreen extends StatefulWidget {
@@ -115,94 +158,157 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
   }
 
   Future<void> _onStart() async {
-    final loggedIn = context.read<User?>() != null;
-    if (!loggedIn) {
-      if (await showLoginRequired(context) && mounted) context.go('/profile');
-      return;
-    }
-    final result = await showAppSheet<StartChoice>(
-      context,
-      barrier: const Color.fromRGBO(0, 0, 0, 0.4),
-      builder: (_) =>
-          _StartSessionSheet(recentSubjects: recentSubjects(_stats.sessions)),
-    );
-    if (result == null || !mounted) return;
-    context.push(
-      '/focus',
-      extra: FocusArgs(
-        sessionId: DateTime.now().millisecondsSinceEpoch.toString(),
-        mode: result.$1,
-        targetMs: result.$1 == FocusMode.timer ? result.$2 : null,
-        contract: result.$3,
-        faceMask: result.$4,
-      ),
-    );
+    await startFocusFlow(context, _stats.sessions);
+    if (mounted) _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final colors = context.colors;
+    final c = context.colors;
     final st = _stats;
-
-    TextStyle smallTitle() => TextStyle(
-      color: colors.textFaint,
-      fontSize: rs(11),
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.5,
-    );
-    TextStyle smallValue() => TextStyle(
-      fontSize: rs(18).clamp(0, 24),
-      fontWeight: FontWeight.bold,
-      color: colors.text,
-    );
-    BoxDecoration card(double r) => BoxDecoration(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(rs(r)),
-    );
+    final user = context.watch<User?>();
+    final name = (user?.displayName ?? '').trim().isNotEmpty
+        ? user!.displayName!.trim()
+        : (user?.email ?? '').split('@').first;
+    final now = DateTime.now();
+    final top = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
-      backgroundColor: colors.pageBg,
-      // Time-of-day sky behind the whole page; Orbi, today's orbit ring and
-      // goal sit on a planet whose ground runs on under the cards.
-      body: HomeHero(
-        todayMs: st.todayMs,
-        goalMs: dailyGoalMs,
-        loading: _loading,
-        below: staggered([
-          // Start button
-          Tap(
-            onTap: _onStart,
-            child: Container(
-              padding: EdgeInsets.all(rs(18)),
-              margin: EdgeInsets.only(bottom: rs(16)),
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(rs(20)),
-                boxShadow: primaryShadow(colors.primary),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppIcon('play', size: rs(16), color: colors.onPrimary),
-                  SizedBox(width: rs(8)),
-                  Text(
-                    '집중 시작',
-                    style: TextStyle(
-                      color: colors.onPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: rs(16).clamp(0, 20),
+      backgroundColor: c.bg,
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(20, top + 12, 20, 28),
+          children: staggered([
+            // Greeting; the avatar opens the profile.
+            Row(
+              children: [
+                Tap(
+                  onTap: () => context.go('/profile'),
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.primaryDark,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      name.isEmpty ? '?' : initialsOf(name).characters.first,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                      ),
                     ),
                   ),
-                ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isEmpty ? '안녕하세요!' : '안녕하세요, $name!',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: c.text,
+                        ),
+                      ),
+                      Text(
+                        '${now.month}월 ${now.day}일 ${weekdayKo(now)}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: c.textFaint,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            ValueListenableBuilder<int>(
+              valueListenable: dailyGoalMs,
+              builder: (_, goal, _) => TodayCard(
+                todayMs: st.todayMs,
+                goalMs: goal,
+                streakDays: st.streakDays,
+                weekMs: st.weekMs,
+                vsLastWeekMs: st.vsLastWeekMs,
+                loading: _loading,
+                onGoalTap: () async {
+                  await showGoalSheet(context);
+                  if (mounted) _load();
+                },
               ),
             ),
-          ),
-
-          // Ghost Mode: you vs. past you
-          Padding(
-            padding: EdgeInsets.only(bottom: rs(16)),
-            child: GhostMiniCard(
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Text(
+                  '최근 세션',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: c.text,
+                  ),
+                ),
+                const Spacer(),
+                Tap(
+                  onTap: () => context.go('/history'),
+                  child: Text(
+                    '전체 보기',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: c.textFaint,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (st.recent.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(kSharp),
+                ),
+                child: Text(
+                  _loading ? '불러오는 중...' : '세션을 끝내면 여기에 쌓여요',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: c.textFaint, fontSize: 13),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  for (var i = 0; i < 2; i++) ...[
+                    if (i == 1) const SizedBox(width: 12),
+                    Expanded(
+                      child: i < st.recent.length
+                          ? RecentSessionCard(
+                              session: st.recent[i],
+                              dayLabel: _dayLabel(st.recent[i].startTime),
+                              featured: i == 0,
+                              onOpen: () => context.go('/history'),
+                              onPlay: _onStart,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            const SizedBox(height: 12),
+            GhostStrip(
               sessions: st.sessions,
               loading: _loading,
               onTap: () async {
@@ -210,156 +316,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                 if (mounted) _load();
               },
             ),
-          ),
-
-          // Week + streak
-          Padding(
-            padding: EdgeInsets.only(bottom: rs(16)),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: EdgeInsets.all(rs(18)),
-                    decoration: card(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('이번 주', style: smallTitle()),
-                        SizedBox(height: rs(6)),
-                        _loading || st.weekMs == 0
-                            ? Text(_loading ? '...' : '—', style: smallValue())
-                            : CountUp(
-                                value: st.weekMs,
-                                format: (v) => formatMs(v.round()),
-                                style: smallValue(),
-                              ),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(width: rs(12)),
-                Expanded(
-                  child: Container(
-                    padding: EdgeInsets.all(rs(18)),
-                    decoration: card(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('연속 일수', style: smallTitle()),
-                        SizedBox(height: rs(6)),
-                        if (_loading)
-                          Text('...', style: smallValue())
-                        else if (st.streakDays > 0)
-                          Row(
-                            children: [
-                              AppIcon(
-                                'flame',
-                                size: rs(16),
-                                color: colors.warning,
-                              ),
-                              SizedBox(width: rs(4)),
-                              Text('${st.streakDays}일', style: smallValue()),
-                            ],
-                          )
-                        else
-                          Text('—', style: smallValue()),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 12),
+            WeekFlowCard(
+              thisWeek: st.thisWeek,
+              lastWeek: st.lastWeek,
+              todayIndex: (now.weekday + 6) % 7,
             ),
-          ),
-
-          // Recent sessions
-          Container(
-            padding: EdgeInsets.all(rs(20)),
-            decoration: card(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(bottom: rs(8)),
-                  child: Row(
-                    children: [
-                      Text('최근 세션', style: smallTitle()),
-                      const Spacer(),
-                      Tap(
-                        onTap: () => context.push('/replay'),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppIcon(
-                              'replay',
-                              size: rs(14),
-                              color: colors.primary,
-                            ),
-                            SizedBox(width: rs(4)),
-                            Text(
-                              '리플레이',
-                              style: TextStyle(
-                                fontSize: rs(12),
-                                fontWeight: FontWeight.w700,
-                                color: colors.primary,
-                              ),
-                            ),
-                            AppIcon(
-                              'chevron-forward',
-                              size: rs(14),
-                              color: colors.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_loading || st.recent.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: rs(8)),
-                    child: Text(
-                      _loading ? '최근 세션 불러오는 중...' : '세션을 완료하면 여기에 표시돼요',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: colors.textFaint,
-                        fontSize: rs(13),
-                      ),
-                    ),
-                  )
-                else
-                  for (var i = 0; i < st.recent.length; i++)
-                    Container(
-                      padding: EdgeInsets.symmetric(vertical: rs(8)),
-                      decoration: BoxDecoration(
-                        border: i == st.recent.length - 1
-                            ? null
-                            : Border(bottom: BorderSide(color: colors.border)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            st.recent[i].$1,
-                            style: TextStyle(
-                              color: colors.textMuted,
-                              fontSize: rs(13),
-                            ),
-                          ),
-                          Text(
-                            formatMs(st.recent[i].$2),
-                            style: TextStyle(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: rs(13),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-              ],
-            ),
-          ),
-        ], start: 1),
+          ], start: 1),
+        ),
       ),
     );
   }
