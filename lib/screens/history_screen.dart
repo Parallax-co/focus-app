@@ -530,7 +530,7 @@ class _DetailSheetState extends State<_DetailSheet> {
     final ok = await showCardDialog<bool>(
       context,
       maxWidth: 320,
-      background: context.colors.surface,
+      background: context.themeCtl.colors.surface,
       builder: (ctx) {
         final colors = ctx.colors;
         return Column(
