@@ -27,7 +27,10 @@ class NightSky extends StatelessWidget {
     final dark = context.select<ThemeController, bool>((t) => t.isDark);
     return Stack(
       fit: StackFit.expand,
-      children: [StarryBackground(day: !dark), child],
+      children: [
+        StarryBackground(day: !dark),
+        child,
+      ],
     );
   }
 }
@@ -84,10 +87,8 @@ class _StarryBackgroundState extends State<StarryBackground>
     if (custom != null) {
       return RepaintBoundary(
         child: LayoutBuilder(
-          builder: (_, c) => CustomPaint(
-            size: c.biggest,
-            painter: custom(_time, c.biggest),
-          ),
+          builder: (_, c) =>
+              CustomPaint(size: c.biggest, painter: custom(_time, c.biggest)),
         ),
       );
     }
@@ -193,26 +194,31 @@ class NightSkyPainter extends CustomPainter {
           Offset.zero,
           Offset(0, screen.height),
           gradient,
-          gradient.length == 3 ? const [0.0, 0.55, 1.0] : null,
+          gradient.length == 3
+              ? const [0.0, 0.55, 1.0]
+              : [
+                  for (var i = 0; i < gradient.length; i++)
+                    i / (gradient.length - 1),
+                ],
         ),
     );
 
     // Faint Milky Way haze.
     if (deepSky) {
-    canvas.save();
-    canvas.translate(screen.width * 0.5, screen.height * 0.33);
-    canvas.rotate(math.atan2(screen.height * 0.55, screen.width));
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: screen.width * 1.9,
-        height: screen.height * 0.14,
-      ),
-      Paint()
-        ..color = const Color(0xFF8FA8E0).withValues(alpha: 0.07)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
-    );
-    canvas.restore();
+      canvas.save();
+      canvas.translate(screen.width * 0.5, screen.height * 0.33);
+      canvas.rotate(math.atan2(screen.height * 0.55, screen.width));
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: screen.width * 1.9,
+          height: screen.height * 0.14,
+        ),
+        Paint()
+          ..color = const Color(0xFF8FA8E0).withValues(alpha: 0.07)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
+      );
+      canvas.restore();
     }
 
     final dot = Paint();

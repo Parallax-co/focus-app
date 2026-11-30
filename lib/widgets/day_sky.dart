@@ -13,8 +13,15 @@ class _Sparkle {
   final double x, y; // 0..1 of the screen
   final double r, base, speed, phase;
   final bool gold;
-  const _Sparkle(this.x, this.y, this.r, this.base, this.speed, this.phase,
-      this.gold);
+  const _Sparkle(
+    this.x,
+    this.y,
+    this.r,
+    this.base,
+    this.speed,
+    this.phase,
+    this.gold,
+  );
 }
 
 final List<_Sparkle> _sparkles = () {
@@ -93,7 +100,12 @@ class DaySkyPainter extends CustomPainter {
           Offset.zero,
           Offset(0, screen.height),
           gradient,
-          gradient.length == 3 ? const [0.0, 0.45, 1.0] : null,
+          gradient.length == 3
+              ? const [0.0, 0.45, 1.0]
+              : [
+                  for (var i = 0; i < gradient.length; i++)
+                    i / (gradient.length - 1),
+                ],
         ),
     );
 
@@ -118,14 +130,17 @@ class DaySkyPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       final a = turn + i * 2 * math.pi / n;
       final half = (i.isEven ? 0.045 : 0.028);
-      final pulse =
-          0.6 + 0.4 * math.sin(2 * math.pi * (t / 9 + i * 0.37));
+      final pulse = 0.6 + 0.4 * math.sin(2 * math.pi * (t / 9 + i * 0.37));
       final path = Path()
         ..moveTo(c.dx, c.dy)
-        ..lineTo(c.dx + math.cos(a - half) * reach,
-            c.dy + math.sin(a - half) * reach)
-        ..lineTo(c.dx + math.cos(a + half) * reach,
-            c.dy + math.sin(a + half) * reach)
+        ..lineTo(
+          c.dx + math.cos(a - half) * reach,
+          c.dy + math.sin(a - half) * reach,
+        )
+        ..lineTo(
+          c.dx + math.cos(a + half) * reach,
+          c.dy + math.sin(a + half) * reach,
+        )
         ..close();
       canvas.drawPath(
         path,
@@ -144,15 +159,16 @@ class DaySkyPainter extends CustomPainter {
       c,
       glowR,
       Paint()
-        ..shader = ui.Gradient.radial(c, glowR, [
-          const Color(0xFFFFF8E8).withValues(alpha: 0.9 * sunStrength),
-          const Color(0xFFFFF1D2).withValues(alpha: 0.4 * sunStrength),
-          const Color(0x00FFF1D2),
-        ], const [
-          0.0,
-          0.28,
-          1.0,
-        ]),
+        ..shader = ui.Gradient.radial(
+          c,
+          glowR,
+          [
+            const Color(0xFFFFF8E8).withValues(alpha: 0.9 * sunStrength),
+            const Color(0xFFFFF1D2).withValues(alpha: 0.4 * sunStrength),
+            const Color(0x00FFF1D2),
+          ],
+          const [0.0, 0.28, 1.0],
+        ),
     );
     canvas.drawCircle(
       c,
@@ -172,8 +188,12 @@ class DaySkyPainter extends CustomPainter {
     );
     final disc = Path()..addOval(Rect.fromCircle(center: c, radius: r));
     final bite = Path()
-      ..addOval(Rect.fromCircle(
-          center: c + Offset(r * 0.45, -r * 0.25), radius: r * 0.92));
+      ..addOval(
+        Rect.fromCircle(
+          center: c + Offset(r * 0.45, -r * 0.25),
+          radius: r * 0.92,
+        ),
+      );
     final crescent = Path.combine(PathOperation.difference, disc, bite);
     canvas.drawCircle(
       c,
@@ -202,14 +222,17 @@ class DaySkyPainter extends CustomPainter {
       canvas.drawOval(Rect.fromLTWH(x, y, w, ht), paint);
       // Two soft bumps on top give it a gentle cloud-like edge.
       canvas.drawOval(
-          Rect.fromLTWH(x + w * 0.18, y - ht * 0.45, w * 0.35, ht * 1.1),
-          paint);
+        Rect.fromLTWH(x + w * 0.18, y - ht * 0.45, w * 0.35, ht * 1.1),
+        paint,
+      );
       canvas.drawOval(
-          Rect.fromLTWH(x + w * 0.48, y - ht * 0.25, w * 0.28, ht * 0.9),
-          paint);
+        Rect.fromLTWH(x + w * 0.48, y - ht * 0.25, w * 0.28, ht * 0.9),
+        paint,
+      );
       canvas.drawOval(
-          Rect.fromLTWH(x + w * 0.05, y - ht * 0.1, w * 0.22, ht * 0.8),
-          paint);
+        Rect.fromLTWH(x + w * 0.05, y - ht * 0.1, w * 0.22, ht * 0.8),
+        paint,
+      );
     }
   }
 

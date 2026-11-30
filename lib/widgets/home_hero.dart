@@ -117,12 +117,17 @@ CustomPainter _skyFor(
   ValueNotifier<double> t,
   Size box,
 ) => switch (p) {
-  // Sunrise: the sun just clearing the horizon between Orbi and the ring.
+  // Sunrise: the sun just clearing the horizon behind Orbi.
   SkyPhase.morning => DaySkyPainter(
     t,
     box,
-    gradient: const [Color(0xFFBFD2EE), Color(0xFFE3E2EE), Color(0xFFF5DCC9)],
-    sunAt: const Offset(0.47, 0.74),
+    gradient: const [
+          Color(0xFFBFD2EE),
+          Color(0xFFEBDDE4),
+          Color(0xFFF6D2BC),
+          Color(0xFFF6D2BC),
+        ],
+    sunAt: const Offset(0.92, 0.36),
     moon: false,
     sunStrength: 0.55,
   ),
@@ -152,10 +157,10 @@ String _greeting(SkyPhase p) => switch (p) {
 };
 
 String _headline(SkyPhase p) => switch (p) {
-  SkyPhase.morning => '오늘도 천천히 시작해볼까요?',
-  SkyPhase.day => '집중할 준비 됐나요?',
-  SkyPhase.evening => '조금만 더 집중해볼까요?',
-  SkyPhase.night => '조용한 밤, 집중하기 좋아요',
+  SkyPhase.morning => '오늘도 천천히\n시작해볼까요?',
+  SkyPhase.day => '집중할 준비\n됐나요?',
+  SkyPhase.evening => '조금만 더\n집중해볼까요?',
+  SkyPhase.night => '조용한 밤,\n집중하기 좋아요',
 };
 
 String _hoursKo(int ms) {
@@ -213,24 +218,25 @@ class _HomeHeroState extends State<HomeHero> {
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
-        final h = w * 1.12;
-        final horizon = h * 0.76;
-        final planetR = w * 1.7;
-        final planetC = Offset(w * 0.5, horizon + planetR);
+        final h = w * 1.22;
+        // The planet fills the lower part of the window; its highest point
+        // is a little right of centre, where Orbi sits.
+        final planetR = w * 1.05;
+        final planetC = Offset(w * 0.62, h * 0.37 + planetR);
         // Height of the planet's surface at x (it curves away at the sides).
         double surfaceY(double x) {
           final dx = x - planetC.dx;
           return planetC.dy - math.sqrt(planetR * planetR - dx * dx);
         }
 
-        final ringD = w * 0.46;
-        final ringC = Offset(w * 0.69, horizon - ringD / 2 - rs(14));
+        final ringD = w * 0.48;
+        final ringC = Offset(w * 0.5, h * 0.37 + rs(24) + ringD / 2);
 
         // orbi_3d.png is 900×822; the seat of the figure is ~84% down and
         // the figure's middle ~46% across.
-        final orbiW = w * 0.44;
+        final orbiW = w * 0.38;
         final orbiH = orbiW * 822 / 900;
-        final orbiX = w * 0.25;
+        final orbiX = w * 0.76;
         final orbiTop = surfaceY(orbiX) - orbiH * 0.83;
 
         return GestureDetector(
@@ -283,7 +289,7 @@ class _HomeHeroState extends State<HomeHero> {
                   // Greeting + headline
                   Positioned(
                     left: rs(22),
-                    right: rs(22),
+                    right: w * 0.40,
                     top: rs(22),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,7 +304,7 @@ class _HomeHeroState extends State<HomeHero> {
                         ),
                         SizedBox(height: rs(4)),
                         Text(
-                          done ? '오늘 목표를 달성했어요' : _headline(_phase),
+                          done ? '오늘 목표를\n달성했어요' : _headline(_phase),
                           style: TextStyle(
                             color: look.text,
                             fontSize: rs(24).clamp(0, 32),
@@ -307,6 +313,22 @@ class _HomeHeroState extends State<HomeHero> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+
+                  // A tilted orbit round the ring with a small moon going
+                  // round it.
+                  Positioned(
+                    left: ringC.dx - ringD * 0.8,
+                    top: ringC.dy + ringD * 0.2 - ringD * 0.8,
+                    width: ringD * 1.6,
+                    height: ringD * 1.6,
+                    child: IgnorePointer(
+                      child: _TiltedOrbit(
+                        color: look.track,
+                        moon: look.ring,
+                        moonR: rs(5),
+                      ),
                     ),
                   ),
 
@@ -324,40 +346,55 @@ class _HomeHeroState extends State<HomeHero> {
                           progress: v,
                           ring: look.ring,
                           track: look.track,
-                          stroke: rs(3.5),
-                          moon: rs(5.5),
+                          stroke: rs(4),
+                          moon: rs(3.5),
                         ),
                         child: Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (widget.loading)
-                                Text(
-                                  '...',
-                                  style: TextStyle(
-                                    color: look.text,
-                                    fontSize: rs(22),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              else
-                                CountUp(
-                                  value: widget.todayMs,
-                                  format: (v) => formatMs(v.round()),
-                                  style: TextStyle(
-                                    color: look.text,
-                                    fontSize: rs(22).clamp(0, 30),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              SizedBox(height: rs(2)),
                               Text(
-                                '오늘 집중',
+                                '오늘의 집중 시간',
                                 style: TextStyle(
                                   color: look.textMuted,
                                   fontSize: rs(12),
                                   fontWeight: FontWeight.w500,
                                 ),
+                              ),
+                              SizedBox(height: rs(4)),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  if (widget.loading)
+                                    Text(
+                                      '...',
+                                      style: TextStyle(
+                                        color: look.text,
+                                        fontSize: rs(24),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    )
+                                  else
+                                    CountUp(
+                                      value: widget.todayMs,
+                                      format: (v) => formatMs(v.round()),
+                                      style: TextStyle(
+                                        color: look.text,
+                                        fontSize: rs(24).clamp(0, 32),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  Text(
+                                    ' / ${widget.goalMs ~/ 3600000}h',
+                                    style: TextStyle(
+                                      color: look.textMuted,
+                                      fontSize: rs(13),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -544,6 +581,94 @@ class _OrbitPainter extends CustomPainter {
   @override
   bool shouldRepaint(_OrbitPainter old) =>
       old.progress != progress || old.ring != ring || old.track != track;
+}
+
+/// A flattened, tilted ellipse round the ring with a moon travelling it once
+/// every 24 s. On the far side the moon is smaller and fainter.
+class _TiltedOrbit extends StatefulWidget {
+  final Color color, moon;
+  final double moonR;
+  const _TiltedOrbit({
+    required this.color,
+    required this.moon,
+    required this.moonR,
+  });
+  @override
+  State<_TiltedOrbit> createState() => _TiltedOrbitState();
+}
+
+class _TiltedOrbitState extends State<_TiltedOrbit>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 24),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still) {
+      _c.stop();
+      _c.value = 0.15;
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _TiltedOrbitPainter(_c, widget.color, widget.moon, widget.moonR),
+  );
+}
+
+class _TiltedOrbitPainter extends CustomPainter {
+  final Animation<double> t;
+  final Color color, moon;
+  final double moonR;
+  _TiltedOrbitPainter(this.t, this.color, this.moon, this.moonR)
+    : super(repaint: t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final a = size.width / 2 - moonR - 1, b = a * 0.2;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(-0.16);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: a * 2, height: b * 2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = color,
+    );
+    final ang = t.value * 2 * math.pi;
+    final p = Offset(math.cos(ang) * a, math.sin(ang) * b);
+    final front = math.sin(ang) >= 0;
+    final r = moonR * (front ? 1 : 0.75);
+    canvas.drawCircle(
+      p,
+      r * 1.9,
+      Paint()..color = moon.withValues(alpha: front ? 0.14 : 0.06),
+    );
+    canvas.drawCircle(
+      p,
+      r,
+      Paint()..color = moon.withValues(alpha: front ? 1 : 0.45),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TiltedOrbitPainter old) =>
+      old.color != color || old.moon != moon;
 }
 
 /// A slow, tiny float, as if Orbi were breathing.
