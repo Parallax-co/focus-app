@@ -1,4 +1,4 @@
-// Home page: Orbi sitting on a little planet under the app's time-of-day
+// Home page: Orbi (2D, standing) on a little planet under the app's time-of-day
 // sky, today's focus time on an orbit ring with a moon travelling round it,
 // and today's goal. There is no card: the sky is the page background (see
 // NightSky) and the planet's ground runs on under the rest of the page.
@@ -152,12 +152,12 @@ class HomeHero extends StatelessWidget {
     final ringD = w * 0.46;
     final ringC = Offset(w * 0.5, horizon + rs(24) + ringD / 2);
 
-    // orbi_3d.png is 900×822; the seat of the figure is ~84% down and
-    // the figure's middle ~46% across.
-    final orbiW = w * 0.36;
-    final orbiH = orbiW * 822 / 900;
+    // orbi_front.png (Paul's 2D art) is square; the feet are ~93% down and
+    // the body is centred.
+    final orbiW = w * 0.30;
+    final orbiH = orbiW;
     final orbiX = w * 0.77;
-    final orbiTop = surfaceY(orbiX) - orbiH * 0.83;
+    final orbiTop = surfaceY(orbiX) - orbiH * 0.93;
 
     return SafeArea(
       bottom: false,
@@ -298,13 +298,13 @@ class HomeHero extends StatelessWidget {
 
                   // Orbi sitting on the planet
                   Positioned(
-                    left: orbiX - orbiW * 0.46,
+                    left: orbiX - orbiW * 0.5,
                     top: orbiTop,
                     width: orbiW,
                     height: orbiH,
                     child: const _Bob(
                       child: Image(
-                        image: AssetImage('assets/splash/orbi_3d.png'),
+                        image: AssetImage('assets/orbi/orbi_front.png'),
                         fit: BoxFit.contain,
                         filterQuality: FilterQuality.medium,
                       ),
