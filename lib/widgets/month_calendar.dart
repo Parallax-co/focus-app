@@ -152,10 +152,14 @@ class _MonthCalendarState extends State<MonthCalendar> {
                     decoration: BoxDecoration(
                       color: bg,
                       borderRadius: BorderRadius.circular(7),
-                      border: isToday
-                          ? Border.all(color: c.onSecondary, width: 2)
-                          : null,
                     ),
+                    // Outline drawn on top so it doesn't eat into the content.
+                    foregroundDecoration: isToday
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(color: c.onSecondary, width: 2),
+                          )
+                        : null,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
