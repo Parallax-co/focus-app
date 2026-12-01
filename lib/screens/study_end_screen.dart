@@ -23,7 +23,8 @@ class StudyEndArgs {
   final int durationMs;
   final int startTime;
   final LearningContract? contract;
-  const StudyEndArgs({required this.sessionId, required this.durationMs, required this.startTime, this.contract});
+  final String? subject;
+  const StudyEndArgs({required this.sessionId, required this.durationMs, required this.startTime, this.contract, this.subject});
 }
 
 enum _Stage { end, later, note }
@@ -116,7 +117,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
     super.initState();
     _checkRecords();
     _note.addListener(() => setState(() {}));
-    final sub = widget.args.contract?.subject;
+    final sub = widget.args.contract?.subject ?? widget.args.subject;
     if (sub != null) _subject.text = sub;
   }
 
@@ -135,7 +136,7 @@ class _StudyEndScreenState extends State<StudyEndScreen> {
         startTime: widget.args.startTime,
         durationMs: widget.args.durationMs,
         photoUris: _photos,
-        subject: _contract?.subject,
+        subject: _contract?.subject ?? widget.args.subject,
       );
     } catch (e) {
       debugPrint('failed to save pending session: $e');

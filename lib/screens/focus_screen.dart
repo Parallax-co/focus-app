@@ -25,12 +25,17 @@ class FocusArgs {
   final int? targetMs;
   final LearningContract? contract;
   final FaceMask faceMask;
+
+  /// What's being studied, picked on the setup page (the contract may also
+  /// carry one; the contract's wins).
+  final String? subject;
   const FocusArgs({
     required this.sessionId,
     this.mode = FocusMode.stopwatch,
     this.targetMs,
     this.contract,
     this.faceMask = FaceMask.none,
+    this.subject,
   });
 }
 
@@ -59,6 +64,10 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   FocusMode _mode = FocusMode.stopwatch;
   int? _targetMs;
   LearningContract? _contract;
+  String? get _subjectName {
+    final v = (_contract?.subject ?? widget.args?.subject ?? '').trim();
+    return v.isEmpty ? null : v;
+  }
   FaceMask _mask = FaceMask.none; // chosen before starting; fixed for the session
   List<Session> _past = const [];
   bool _ended = false;
@@ -298,7 +307,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
         id: _sessionId,
         startTime: start,
         durationMs: duration,
-        subject: _contract?.subject,
+        subject: _subjectName,
         contract: _contract,
       );
     }
@@ -310,6 +319,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
         durationMs: duration < 0 ? 0 : duration,
         startTime: start,
         contract: duration > 10000 ? _contract : null,
+        subject: _subjectName,
       ),
     );
   }
@@ -323,7 +333,7 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     final maxMs = isTimer ? _targetMs! : 2 * 60 * 60 * 1000;
     final progress = (_elapsedMs / maxMs).clamp(0.0, 1.0);
     final display = isTimer ? (_targetMs! - _elapsedMs).clamp(0, _targetMs!) : _elapsedMs;
-    final subject = (_contract?.subject ?? '').trim();
+    final subject = _subjectName ?? '';
     final camera = _ready && timelapseSupported && _startTime != null;
 
     // Ring fallback: shown when there's no camera (or while it starts/rests).
