@@ -17,12 +17,17 @@ class DiamondIcon extends StatelessWidget {
   final Color fill;
   final Color iconColor;
   final double size;
+
+  /// When set, the icon sits on a small rounded tile of this colour inside
+  /// the diamond (the session-card look).
+  final Color? tile;
   const DiamondIcon(
     this.icon, {
     super.key,
     required this.fill,
     required this.iconColor,
     this.size = 40,
+    this.tile,
   });
 
   @override
@@ -43,7 +48,18 @@ class DiamondIcon extends StatelessWidget {
             ),
           ),
         ),
-        Icon(icon, size: size * 0.45, color: iconColor),
+        if (tile != null)
+          Container(
+            width: size * 0.48,
+            height: size * 0.48,
+            decoration: BoxDecoration(
+              color: tile,
+              borderRadius: BorderRadius.circular(size * 0.1),
+            ),
+            child: Icon(icon, size: size * 0.34, color: iconColor),
+          )
+        else
+          Icon(icon, size: size * 0.45, color: iconColor),
       ],
     ),
   );
@@ -249,9 +265,11 @@ class RecentSessionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             DiamondIcon(
-              Icons.menu_book_rounded,
-              fill: featured ? Colors.white : c.tintStrong,
+              Icons.checklist_rounded,
+              fill: featured ? Colors.white : c.primary,
+              tile: featured ? c.secondary : Colors.white,
               iconColor: c.ink,
+              size: 44,
             ),
             const Spacer(),
             Text(

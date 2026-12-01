@@ -507,10 +507,11 @@ class _SessionBlock extends StatelessWidget {
                   child: Row(
                     children: [
                       DiamondIcon(
-                        Icons.menu_book_rounded,
+                        Icons.checklist_rounded,
                         fill: iconFill,
-                        iconColor: iconColor,
-                        size: 50,
+                        tile: iconColor,
+                        iconColor: iconFill,
+                        size: 54,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
