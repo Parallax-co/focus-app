@@ -131,7 +131,7 @@ final ThemeMeta appTheme = blue;
 
 const ThemeModePref defaultThemeMode = ThemeModePref.time;
 
-/// Wordmark/light-on-dark text colour used on the focus + splash screens.
+/// Wordmark/light-on-dark text colour used on the focus screen.
 const Color wordmarkColor = Color(0xFFE6EDFA);
 
 /// Text colour on primary buttons at reduced opacity.
