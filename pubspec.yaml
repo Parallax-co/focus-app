@@ -73,6 +73,11 @@ flutter:
     - assets/sound/
     - assets/orbi/
 
+  fonts:
+    - family: Syne
+      fonts:
+        - asset: assets/fonts/Syne.ttf
+
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.

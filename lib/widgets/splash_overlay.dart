@@ -97,9 +97,11 @@ class _SplashOverlayState extends State<SplashOverlay>
                               child: const Text(
                                 appName,
                                 style: TextStyle(
-                                  fontSize: 64,
+                                  fontFamily: 'Syne',
+                                  fontVariations: [FontVariation('wght', 800)],
+                                  fontSize: 60,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: -1.8,
+                                  letterSpacing: -1.2,
                                   color: Colors.white,
                                   height: 1,
                                 ),
