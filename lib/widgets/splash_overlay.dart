@@ -66,7 +66,8 @@ class _SplashOverlayState extends State<SplashOverlay>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final maxR = math.sqrt(size.width * size.width + size.height * size.height) / 2;
+    final maxR =
+        math.sqrt(size.width * size.width + size.height * size.height) / 2;
     return Positioned.fill(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -84,23 +85,29 @@ class _SplashOverlayState extends State<SplashOverlay>
                   clipper: _HoleClipper(r * maxR),
                   child: Material(
                     color: _splashBlue,
-                    child: Center(
-                      child: Opacity(
-                        opacity: w * (1 - r).clamp(0.0, 1.0),
-                        child: Transform.scale(
-                          scale: 0.94 + 0.06 * w + 0.08 * r,
-                          child: const Text(
-                            appName,
-                            style: TextStyle(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -1.2,
-                              color: Colors.white,
-                              height: 1,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ..._moons(size, w),
+                        Center(
+                          child: Opacity(
+                            opacity: w * (1 - r).clamp(0.0, 1.0),
+                            child: Transform.scale(
+                              scale: 0.94 + 0.06 * w + 0.08 * r,
+                              child: const Text(
+                                appName,
+                                style: TextStyle(
+                                  fontSize: 44,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -1.2,
+                                  color: Colors.white,
+                                  height: 1,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -111,6 +118,30 @@ class _SplashOverlayState extends State<SplashOverlay>
       ),
     );
   }
+}
+
+/// Moon-yellow circles cut off by the screen edges. They drift in a little
+/// as the splash appears.
+List<Widget> _moons(Size size, double t) {
+  final w = size.width;
+  Widget moon(double d, double left, double top, double dx, double dy) =>
+      Positioned(
+        left: left + dx * (1 - t),
+        top: top + dy * (1 - t),
+        width: d,
+        height: d,
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            color: Color(0xFFFFD95C),
+            shape: BoxShape.circle,
+          ),
+        ),
+      );
+  return [
+    moon(w * 0.62, w * 0.66, -w * 0.24, 24, -24), // top right
+    moon(w * 0.46, -w * 0.22, size.height - w * 0.30, -24, 24), // bottom left
+    moon(w * 0.16, w * 0.90, size.height * 0.62, 16, 0), // small, right edge
+  ];
 }
 
 /// Covers the screen except for a circle of [radius] in the middle.
