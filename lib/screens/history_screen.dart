@@ -77,15 +77,7 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
   }
 
   Future<void> _open(Session s) async {
-    await showAppSheet(
-      context,
-      maxHeightFactor: 0.82,
-      barrier: const Color.fromRGBO(0, 0, 0, 0.45),
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
-      handleWidth: 38,
-      handleGap: 18,
-      builder: (_) => _DetailSheet(session: s, onChanged: _load),
-    );
+    await openSessionDetail(context, s, _load);
     _load();
   }
 
@@ -145,7 +137,10 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
               activeOpacity: 0.9,
               onTap: () => context.push('/replay'),
               child: Container(
-                padding: EdgeInsets.symmetric(horizontal: rs(16), vertical: rs(14)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: rs(16),
+                  vertical: rs(14),
+                ),
                 decoration: BoxDecoration(
                   color: colors.primarySoft,
                   borderRadius: BorderRadius.circular(kSharp),
@@ -158,14 +153,29 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('스터디 리플레이',
-                              style: TextStyle(fontSize: rs(14), fontWeight: FontWeight.w800, color: colors.primary)),
-                          Text('오늘 하루와 이번 주를 한눈에 다시 보기',
-                              style: TextStyle(fontSize: rs(12), color: colors.textMuted)),
+                          Text(
+                            '스터디 리플레이',
+                            style: TextStyle(
+                              fontSize: rs(14),
+                              fontWeight: FontWeight.w800,
+                              color: colors.primary,
+                            ),
+                          ),
+                          Text(
+                            '오늘 하루와 이번 주를 한눈에 다시 보기',
+                            style: TextStyle(
+                              fontSize: rs(12),
+                              color: colors.textMuted,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    AppIcon('chevron-forward', size: rs(20), color: colors.primary),
+                    AppIcon(
+                      'chevron-forward',
+                      size: rs(20),
+                      color: colors.primary,
+                    ),
                   ],
                 ),
               ),
@@ -223,9 +233,13 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                 child: OrbiEmpty(
                   key: ValueKey(q.isNotEmpty),
                   mood: q.isNotEmpty ? OrbiMood.surprised : OrbiMood.normal,
-                  activity: q.isNotEmpty ? OrbiActivity.reviewing : OrbiActivity.planning,
+                  activity: q.isNotEmpty
+                      ? OrbiActivity.reviewing
+                      : OrbiActivity.planning,
                   title: q.isNotEmpty ? '검색 결과가 없어요' : '아직 기록이 없어요',
-                  subtitle: q.isNotEmpty ? '다른 단어로 검색해보세요' : '집중 세션을 끝내면 여기에 쌓여요',
+                  subtitle: q.isNotEmpty
+                      ? '다른 단어로 검색해보세요'
+                      : '집중 세션을 끝내면 여기에 쌓여요',
                   size: 130,
                 ),
               )
@@ -265,7 +279,11 @@ class _HistoryScreenState extends State<HistoryScreen> with RouteFocusReload {
                   ),
                 ),
                 for (final s in g.$2)
-                  _SessionCard(session: s, hasTimelapse: _timelapses.contains(s.id), onTap: () => _open(s)),
+                  _SessionCard(
+                    session: s,
+                    hasTimelapse: _timelapses.contains(s.id),
+                    onTap: () => _open(s),
+                  ),
                 SizedBox(height: rs(14)),
               ],
           ]),
@@ -279,7 +297,11 @@ class _SessionCard extends StatelessWidget {
   final Session session;
   final VoidCallback onTap;
   final bool hasTimelapse;
-  const _SessionCard({required this.session, required this.onTap, this.hasTimelapse = false});
+  const _SessionCard({
+    required this.session,
+    required this.onTap,
+    this.hasTimelapse = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -396,7 +418,9 @@ class _SessionCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (s.allPhotos.isNotEmpty || hasSummary || hasTimelapse) ...[
+                    if (s.allPhotos.isNotEmpty ||
+                        hasSummary ||
+                        hasTimelapse) ...[
                       SizedBox(height: rs(10)),
                       Row(
                         children: [
@@ -419,6 +443,22 @@ class _SessionCard extends StatelessWidget {
 }
 
 // ─── Detail sheet ─────────────────────────────────────────────────────────
+
+/// Opens the session detail sheet (notes, photos, quiz, delete).
+/// [onChanged] runs after an edit or delete inside the sheet.
+Future<void> openSessionDetail(
+  BuildContext context,
+  Session s,
+  Future<void> Function() onChanged,
+) => showAppSheet(
+  context,
+  maxHeightFactor: 0.82,
+  barrier: const Color.fromRGBO(0, 0, 0, 0.45),
+  padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+  handleWidth: 38,
+  handleGap: 18,
+  builder: (_) => _DetailSheet(session: s, onChanged: onChanged),
+);
 
 class _DetailSheet extends StatefulWidget {
   final Session session;

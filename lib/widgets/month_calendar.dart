@@ -8,7 +8,10 @@ import 'common.dart';
 class MonthCalendar extends StatefulWidget {
   /// Study time per day, keyed by the day's local-midnight epoch ms.
   final Map<int, int> daily;
-  const MonthCalendar({super.key, required this.daily});
+
+  /// Called with the tapped day (past days and today only).
+  final ValueChanged<DateTime>? onDayTap;
+  const MonthCalendar({super.key, required this.daily, this.onDayTap});
 
   @override
   State<MonthCalendar> createState() => _MonthCalendarState();
@@ -93,7 +96,10 @@ class _MonthCalendarState extends State<MonthCalendar> {
                     isCurrent
                         ? null
                         : () => setState(
-                            () => _month = DateTime(_month.year, _month.month + 1),
+                            () => _month = DateTime(
+                              _month.year,
+                              _month.month + 1,
+                            ),
                           ),
                   ),
                 ],
@@ -145,47 +151,57 @@ class _MonthCalendarState extends State<MonthCalendar> {
                 final isToday = date == today;
                 final future = date.isAfter(today);
                 final (bg, fg) = look(ms, isToday);
-                return Opacity(
-                  opacity: future ? 0.35 : 1,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(5, 5, 4, 4),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    // Outline drawn on top so it doesn't eat into the content.
-                    foregroundDecoration: isToday
-                        ? BoxDecoration(
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(color: c.onSecondary, width: 2),
-                          )
-                        : null,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '$day',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: fg,
-                          ),
-                        ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            future ? '' : _time(ms),
+                return Tap(
+                  onTap: future || widget.onDayTap == null
+                      ? null
+                      : () => widget.onDayTap!(date),
+                  child: Opacity(
+                    opacity: future ? 0.35 : 1,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(5, 5, 4, 4),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      // Outline drawn on top so it doesn't eat into the content.
+                      foregroundDecoration: isToday
+                          ? BoxDecoration(
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: c.onSecondary,
+                                width: 2,
+                              ),
+                            )
+                          : null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '$day',
                             style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: fg.withValues(alpha: ms > 0 || isToday ? 0.9 : 0.45),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: fg,
                             ),
                           ),
-                        ),
-                      ],
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              future ? '' : _time(ms),
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                                color: fg.withValues(
+                                  alpha: ms > 0 || isToday ? 0.9 : 0.45,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );

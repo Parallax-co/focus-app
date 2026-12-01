@@ -17,6 +17,7 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/month_calendar.dart';
+import 'day_screen.dart';
 import '../widgets/motion.dart';
 
 const _dayLabels = ['월', '화', '수', '목', '금', '토', '일'];
@@ -27,7 +28,6 @@ String _lbTime(int ms) {
   final t = ms ~/ 1000;
   return '${two(t ~/ 3600)}:${two((t % 3600) ~/ 60)}:${two(t % 60)}';
 }
-
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -221,7 +221,9 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
         );
     TextStyle summaryLabel({bool green = false}) => TextStyle(
       fontSize: rs(10),
-      color: green ? colors.onSecondary.withValues(alpha: 0.7) : colors.textFaint,
+      color: green
+          ? colors.onSecondary.withValues(alpha: 0.7)
+          : colors.textFaint,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.4,
     );
@@ -696,7 +698,15 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
               ),
 
               // ── Study calendar (square day cells with study time) ──
-              sectionCard(child: MonthCalendar(daily: daily)),
+              sectionCard(
+                child: MonthCalendar(
+                  daily: daily,
+                  onDayTap: (d) async {
+                    await openDayScreen(context, d);
+                    if (mounted) _load();
+                  },
+                ),
+              ),
             ]),
           ),
         ),
