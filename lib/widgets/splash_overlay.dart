@@ -12,6 +12,11 @@ const _splashBlue = Color(0xFF2350C8);
 
 const _total = Duration(milliseconds: 1400);
 
+/// The native launch screen shows the wordmark at this fraction of its full
+/// size (android/.../splash_wordmark.png is 184dp wide; full size is ~233dp),
+/// so the Flutter splash starts there and grows, with no visible jump.
+const _startScale = 0.79;
+
 class SplashOverlay extends StatefulWidget {
   final VoidCallback onDone;
   const SplashOverlay({super.key, required this.onDone});
@@ -27,7 +32,8 @@ class _SplashOverlayState extends State<SplashOverlay>
     duration: _total,
   );
 
-  // Word fades and settles in, holds, then the circle opens.
+  // Word grows from the launch-screen size while the circles slide in,
+  // holds, then the circle opens.
   late final _wordIn = CurvedAnimation(
     parent: _c,
     curve: const Interval(0.0, 0.3, curve: Curves.easeOutCubic),
@@ -91,9 +97,9 @@ class _SplashOverlayState extends State<SplashOverlay>
                         ..._moons(size, w),
                         Center(
                           child: Opacity(
-                            opacity: w * (1 - r).clamp(0.0, 1.0),
+                            opacity: (1 - r).clamp(0.0, 1.0),
                             child: Transform.scale(
-                              scale: 0.94 + 0.06 * w + 0.08 * r,
+                              scale: _startScale + (1 - _startScale) * w + 0.08 * r,
                               child: const Text(
                                 appName,
                                 style: TextStyle(
@@ -122,8 +128,8 @@ class _SplashOverlayState extends State<SplashOverlay>
   }
 }
 
-/// Moon-yellow circles cut off by the screen edges. They drift in a little
-/// as the splash appears.
+/// Moon-yellow circles cut off by the screen edges. They slide in from
+/// off-screen as the splash starts.
 List<Widget> _moons(Size size, double t) {
   final w = size.width;
   Widget moon(double d, double left, double top, double dx, double dy) =>
@@ -140,9 +146,9 @@ List<Widget> _moons(Size size, double t) {
         ),
       );
   return [
-    moon(w * 1.3, w * 0.45, -w * 0.65, 40, -40), // top right
-    moon(w * 1.1, -w * 0.5, size.height - w * 0.55, -40, 40), // bottom left
-    moon(w * 0.5, w * 0.78, size.height * 0.55, 30, 0), // right edge
+    moon(w * 1.3, w * 0.45, -w * 0.65, w, -w), // top right
+    moon(w * 1.1, -w * 0.5, size.height - w * 0.55, -w, w), // bottom left
+    moon(w * 0.5, w * 0.78, size.height * 0.55, w * 0.6, 0), // right edge
   ];
 }
 
