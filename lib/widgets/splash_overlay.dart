@@ -138,9 +138,9 @@ List<Widget> _moons(Size size, double t) {
         ),
       );
   return [
-    moon(w * 0.62, w * 0.66, -w * 0.24, 24, -24), // top right
-    moon(w * 0.46, -w * 0.22, size.height - w * 0.30, -24, 24), // bottom left
-    moon(w * 0.16, w * 0.90, size.height * 0.62, 16, 0), // small, right edge
+    moon(w * 1.3, w * 0.45, -w * 0.65, 40, -40), // top right
+    moon(w * 1.1, -w * 0.5, size.height - w * 0.55, -40, 40), // bottom left
+    moon(w * 0.5, w * 0.78, size.height * 0.55, 30, 0), // right edge
   ];
 }
 
