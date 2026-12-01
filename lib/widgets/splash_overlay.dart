@@ -32,8 +32,7 @@ class _SplashOverlayState extends State<SplashOverlay>
     duration: _total,
   );
 
-  // Word grows from the launch-screen size while the circles slide in,
-  // holds, then the circle opens.
+  // Word grows from the launch-screen size, holds, then the circle opens.
   late final _wordIn = CurvedAnimation(
     parent: _c,
     curve: const Interval(0.0, 0.3, curve: Curves.easeOutCubic),
@@ -94,12 +93,14 @@ class _SplashOverlayState extends State<SplashOverlay>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        ..._moons(size, w),
                         Center(
                           child: Opacity(
                             opacity: (1 - r).clamp(0.0, 1.0),
                             child: Transform.scale(
-                              scale: _startScale + (1 - _startScale) * w + 0.08 * r,
+                              scale:
+                                  _startScale +
+                                  (1 - _startScale) * w +
+                                  0.08 * r,
                               child: const Text(
                                 appName,
                                 style: TextStyle(
@@ -126,30 +127,6 @@ class _SplashOverlayState extends State<SplashOverlay>
       ),
     );
   }
-}
-
-/// Moon-yellow circles cut off by the screen edges. They slide in from
-/// off-screen as the splash starts.
-List<Widget> _moons(Size size, double t) {
-  final w = size.width;
-  Widget moon(double d, double left, double top, double dx, double dy) =>
-      Positioned(
-        left: left + dx * (1 - t),
-        top: top + dy * (1 - t),
-        width: d,
-        height: d,
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color(0xFFFFD95C),
-            shape: BoxShape.circle,
-          ),
-        ),
-      );
-  return [
-    moon(w * 1.3, w * 0.45, -w * 0.65, w, -w), // top right
-    moon(w * 1.1, -w * 0.5, size.height - w * 0.55, -w, w), // bottom left
-    moon(w * 0.5, w * 0.78, size.height * 0.55, w * 0.6, 0), // right edge
-  ];
 }
 
 /// Covers the screen except for a circle of [radius] in the middle.
