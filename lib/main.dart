@@ -9,6 +9,7 @@ import 'app_info.dart';
 import 'firebase_options.dart';
 import 'router.dart';
 import 'services/active_session.dart';
+import 'services/onboarding.dart';
 import 'services/user_profile.dart';
 import 'state/theme_controller.dart';
 import 'widgets/splash_overlay.dart';
@@ -32,6 +33,11 @@ Future<void> main() async {
     }
   }
 
+  // First launch: show the onboarding (after the splash) instead of home.
+  if (initial == '/' && !await hasSeenOnboarding()) {
+    initial = '/onboarding';
+  }
+
   runApp(MonotaskApp(initialLocation: initial));
 }
 
@@ -41,7 +47,9 @@ Future<void> main() async {
 Future<void> _initFirebase() async {
   if (Firebase.apps.isNotEmpty) return;
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   } on FirebaseException catch (e) {
     if (e.code != 'duplicate-app') rethrow;
     Firebase.app();
@@ -70,44 +78,53 @@ class _MonotaskAppState extends State<MonotaskApp> {
           initialData: FirebaseAuth.instance.currentUser,
         ),
       ],
-      child: Builder(builder: (context) {
-        final theme = context.watch<ThemeController>();
-        final colors = theme.colors;
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: theme.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-          child: MaterialApp.router(
-            title: appName,
-            debugShowCheckedModeBanner: false,
-            routerConfig: router,
-            locale: const Locale('ko', 'KR'),
-            supportedLocales: const [Locale('ko', 'KR'), Locale('en')],
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            theme: ThemeData(
-              brightness: theme.resolvedMode,
-              scaffoldBackgroundColor: colors.bg,
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: colors.primary,
-                brightness: theme.resolvedMode,
-                primary: colors.primary,
-                surface: colors.bg,
-              ),
-              textSelectionTheme: TextSelectionThemeData(cursorColor: colors.primary),
-              splashFactory: NoSplash.splashFactory,
-              highlightColor: Colors.transparent,
-            ),
-            builder: (context, child) => Stack(
-              children: [
-                child ?? const SizedBox.shrink(),
-                if (!_splashDone) SplashOverlay(onDone: () => setState(() => _splashDone = true)),
+      child: Builder(
+        builder: (context) {
+          final theme = context.watch<ThemeController>();
+          final colors = theme.colors;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: theme.isDark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+            child: MaterialApp.router(
+              title: appName,
+              debugShowCheckedModeBanner: false,
+              routerConfig: router,
+              locale: const Locale('ko', 'KR'),
+              supportedLocales: const [Locale('ko', 'KR'), Locale('en')],
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
               ],
+              theme: ThemeData(
+                brightness: theme.resolvedMode,
+                scaffoldBackgroundColor: colors.bg,
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: colors.primary,
+                  brightness: theme.resolvedMode,
+                  primary: colors.primary,
+                  surface: colors.bg,
+                ),
+                textSelectionTheme: TextSelectionThemeData(
+                  cursorColor: colors.primary,
+                ),
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: Colors.transparent,
+              ),
+              builder: (context, child) => Stack(
+                children: [
+                  child ?? const SizedBox.shrink(),
+                  if (!_splashDone)
+                    SplashOverlay(
+                      onDone: () => setState(() => _splashDone = true),
+                    ),
+                ],
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }

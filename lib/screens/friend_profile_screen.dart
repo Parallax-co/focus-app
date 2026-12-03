@@ -1,5 +1,6 @@
-// app/friend-profile.tsx — a friend's stats (from all sessions) and the notes
-// they marked public.
+// A friend's stats (from their leaderboard doc) and the notes they marked
+// public. Only public sessions are fetched: private notes never leave the
+// owner's account (firestore.rules enforces the same).
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -7,6 +8,7 @@ import '../theme/themes.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router.dart';
+import '../services/leaderboard.dart';
 import '../services/stats.dart';
 import '../services/storage.dart';
 import '../utils/format.dart';
@@ -27,6 +29,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
   String? _name;
   String _email = '';
   List<Session> _sessions = [];
+  FriendStats? _stats;
   bool _loading = true;
   String? _error;
 
@@ -43,20 +46,29 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
     });
     try {
       final db = FirebaseFirestore.instance;
-      final p = (await db.collection('users').doc(widget.uid).get()).data();
+      final profile = (await db.collection('users').doc(widget.uid).get())
+          .data();
       final snap = await db
           .collection('users')
           .doc(widget.uid)
           .collection('sessions')
+          .where('isPublic', isEqualTo: true)
           .get();
+      FriendStats? stats;
+      try {
+        stats = await getFriendStats(widget.uid);
+      } catch (e) {
+        debugPrint('friend stats failed: $e');
+      }
       final list =
           snap.docs.map((d) => Session.fromMap(d.id, d.data())).toList()
             ..sort((a, b) => b.startTime.compareTo(a.startTime));
       if (!mounted) return;
       setState(() {
-        _name = p?['displayName'] as String? ?? 'User';
-        _email = p?['email'] as String? ?? '';
+        _name = profile?['displayName'] as String? ?? 'User';
+        _email = profile?['email'] as String? ?? '';
         _sessions = list;
+        _stats = stats;
       });
     } catch (e) {
       debugPrint('failed to load friend profile: $e');
@@ -65,6 +77,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
           _error = '친구 정보를 불러올 수 없습니다.';
           _name = null;
           _sessions = [];
+          _stats = null;
         });
       }
     } finally {
@@ -81,16 +94,16 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
       handleWidth: 38,
       handleGap: 18,
       builder: (ctx) {
-        final rs = Rs.of(ctx);
+        final scaled = ScreenScale.of(ctx);
         final colors = ctx.colors;
         final label = TextStyle(
-          fontSize: rs(11),
+          fontSize: scaled(11),
           color: colors.textFaint,
           fontWeight: FontWeight.w700,
         );
         Widget content(String t) => Container(
           width: double.infinity,
-          padding: EdgeInsets.all(rs(16)),
+          padding: EdgeInsets.all(scaled(16)),
           decoration: BoxDecoration(
             color: colors.surfaceAlt,
             borderRadius: BorderRadius.circular(kSharp),
@@ -98,7 +111,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
           child: SelectableText(
             t,
             style: TextStyle(
-              fontSize: rs(14),
+              fontSize: scaled(14),
               height: 24 / 14,
               color: colors.text,
             ),
@@ -118,7 +131,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                       Text(
                         (s.subject?.isNotEmpty ?? false) ? s.subject! : '공부 세션',
                         style: TextStyle(
-                          fontSize: rs(18),
+                          fontSize: scaled(18),
                           fontWeight: FontWeight.w800,
                           color: colors.text,
                         ),
@@ -127,7 +140,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                       Text(
                         '${formatKDate(s.start)} · ${formatClock(s.start)}',
                         style: TextStyle(
-                          fontSize: rs(12),
+                          fontSize: scaled(12),
                           color: colors.textFaint,
                         ),
                       ),
@@ -146,16 +159,16 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                     alignment: Alignment.center,
                     child: AppIcon(
                       'close',
-                      size: rs(18),
+                      size: scaled(18),
                       color: colors.textMuted,
                     ),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: rs(18)),
+            SizedBox(height: scaled(18)),
             Container(
-              padding: EdgeInsets.all(rs(14)),
+              padding: EdgeInsets.all(scaled(14)),
               decoration: BoxDecoration(
                 color: colors.surface,
                 borderRadius: BorderRadius.circular(18),
@@ -163,14 +176,18 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppIcon('time-outline', size: rs(18), color: colors.primary),
+                  AppIcon(
+                    'time-outline',
+                    size: scaled(18),
+                    color: colors.primary,
+                  ),
                   const SizedBox(height: 5),
                   Text('집중 시간', style: label),
                   const SizedBox(height: 5),
                   Text(
                     formatHmCoarse(s.durationMs),
                     style: TextStyle(
-                      fontSize: rs(18),
+                      fontSize: scaled(18),
                       fontWeight: FontWeight.w800,
                       color: colors.text,
                     ),
@@ -178,10 +195,10 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                 ],
               ),
             ),
-            SizedBox(height: rs(20)),
+            SizedBox(height: scaled(20)),
             Flexible(
               child: SingleChildScrollView(
-                padding: EdgeInsets.only(bottom: rs(20)),
+                padding: EdgeInsets.only(bottom: scaled(20)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -193,7 +210,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                           : '작성된 노트가 없습니다.',
                     ),
                     if (s.aiSummary?.trim().isNotEmpty ?? false) ...[
-                      SizedBox(height: rs(18)),
+                      SizedBox(height: scaled(18)),
                       Text('AI 요약', style: label),
                       const SizedBox(height: 8),
                       content(s.aiSummary!),
@@ -210,26 +227,38 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
+    // Friends who haven't opened the updated app yet have no totals on their
+    // leaderboard doc; fall back to their public sessions.
     final daily = dailyTotals(_sessions);
-    final totalMs = _sessions.fold<int>(0, (a, s) => a + s.durationMs);
-    final todayMs =
-        daily[startOfDay(DateTime.now().millisecondsSinceEpoch)] ?? 0;
-    // Stats use all sessions; only notes marked public are listed.
+    final stats =
+        _stats ??
+        FriendStats(
+          streak: streakFrom(daily),
+          todayMs:
+              daily[startOfDay(DateTime.now().millisecondsSinceEpoch)] ?? 0,
+          studyDays: daily.length,
+          totalMs: _sessions.fold<int>(0, (a, s) => a + s.durationMs),
+        );
     final notes = _sessions
         .where((s) => (s.noteText?.trim().isNotEmpty ?? false) && s.isPublic)
         .toList();
 
     return Scaffold(
-      backgroundColor: colors.pageBg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(rs(24), rs(20), rs(24), rs(16)),
+              padding: EdgeInsets.fromLTRB(
+                scaled(24),
+                scaled(20),
+                scaled(24),
+                scaled(16),
+              ),
               child: Row(
                 children: [
                   Tap(
@@ -237,25 +266,25 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                         ? context.pop()
                         : context.go('/friends'),
                     child: Container(
-                      width: rs(34),
-                      height: rs(34),
+                      width: scaled(34),
+                      height: scaled(34),
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(rs(10)),
+                        borderRadius: BorderRadius.circular(scaled(10)),
                       ),
                       alignment: Alignment.center,
                       child: AppIcon(
                         'chevron-back',
-                        size: rs(18),
+                        size: scaled(18),
                         color: colors.text,
                       ),
                     ),
                   ),
-                  SizedBox(width: rs(12)),
+                  SizedBox(width: scaled(12)),
                   Text(
                     '친구 프로필',
                     style: TextStyle(
-                      fontSize: rs(18),
+                      fontSize: scaled(18),
                       fontWeight: FontWeight.w800,
                       color: colors.text,
                     ),
@@ -280,22 +309,25 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                       child: Text(
                         _error ?? '친구 정보를 불러올 수 없습니다.',
                         style: TextStyle(
-                          fontSize: rs(13),
+                          fontSize: scaled(13),
                           color: colors.textFaint,
                         ),
                       ),
                     )
                   : ListView(
-                      padding: EdgeInsets.only(bottom: rs(48)),
+                      padding: EdgeInsets.only(bottom: scaled(48)),
                       children: staggered([
                         Padding(
-                          padding: EdgeInsets.only(top: rs(8), bottom: rs(28)),
+                          padding: EdgeInsets.only(
+                            top: scaled(8),
+                            bottom: scaled(28),
+                          ),
                           child: Column(
                             children: [
                               Container(
-                                width: rs(88),
-                                height: rs(88),
-                                margin: EdgeInsets.only(bottom: rs(14)),
+                                width: scaled(88),
+                                height: scaled(88),
+                                margin: EdgeInsets.only(bottom: scaled(14)),
                                 decoration: BoxDecoration(
                                   color: colors.primary,
                                   shape: BoxShape.circle,
@@ -310,7 +342,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                                 child: Text(
                                   initialsOf(_name!),
                                   style: TextStyle(
-                                    fontSize: rs(30),
+                                    fontSize: scaled(30),
                                     fontWeight: FontWeight.w800,
                                     color: colors.onPrimary,
                                   ),
@@ -319,16 +351,16 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                               Text(
                                 _name!,
                                 style: TextStyle(
-                                  fontSize: rs(20),
+                                  fontSize: scaled(20),
                                   fontWeight: FontWeight.w800,
                                   color: colors.text,
                                 ),
                               ),
-                              SizedBox(height: rs(4)),
+                              SizedBox(height: scaled(4)),
                               Text(
                                 _email,
                                 style: TextStyle(
-                                  fontSize: rs(13),
+                                  fontSize: scaled(13),
                                   color: colors.textFaint,
                                 ),
                               ),
@@ -339,38 +371,38 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                           left: StatPill(
                             icon: 'fire',
                             label: '연속',
-                            value: '${streakFrom(daily)}일',
+                            value: '${stats.streak}일',
                             green: true,
                           ),
                           right: StatPill(
                             icon: 'clock-o',
                             label: '오늘',
-                            value: formatHmCoarse(todayMs),
+                            value: formatHmCoarse(stats.todayMs),
                           ),
                         ),
                         StatPillRow(
                           left: StatPill(
                             icon: 'calendar-check-o',
                             label: '공부한 날',
-                            value: '${daily.length}일',
+                            value: '${stats.studyDays}일',
                           ),
                           right: StatPill(
                             icon: 'book',
                             label: '누적 시간',
-                            value: formatHmCoarse(totalMs),
+                            value: formatHmCoarse(stats.totalMs),
                           ),
                         ),
                         Padding(
                           padding: EdgeInsets.fromLTRB(
-                            rs(24),
-                            rs(8),
-                            rs(24),
-                            rs(10),
+                            scaled(24),
+                            scaled(8),
+                            scaled(24),
+                            scaled(10),
                           ),
                           child: Text(
                             '노트 (${notes.length})',
                             style: TextStyle(
-                              fontSize: rs(11),
+                              fontSize: scaled(11),
                               color: colors.textFaint,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.6,
@@ -379,12 +411,12 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                         ),
                         if (notes.isEmpty)
                           Padding(
-                            padding: EdgeInsets.symmetric(vertical: rs(24)),
+                            padding: EdgeInsets.symmetric(vertical: scaled(24)),
                             child: Text(
                               '공개된 노트가 없어요',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: rs(13),
+                                fontSize: scaled(13),
                                 color: colors.textFaint,
                               ),
                             ),
@@ -396,12 +428,12 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                               onTap: () => _openNote(n),
                               child: Container(
                                 margin: EdgeInsets.fromLTRB(
-                                  rs(24),
+                                  scaled(24),
                                   0,
-                                  rs(24),
-                                  rs(10),
+                                  scaled(24),
+                                  scaled(10),
                                 ),
-                                padding: EdgeInsets.all(rs(14)),
+                                padding: EdgeInsets.all(scaled(14)),
                                 decoration: BoxDecoration(
                                   color: colors.surface,
                                   borderRadius: BorderRadius.circular(kSharp),
@@ -417,7 +449,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                                                 ? n.subject!
                                                 : '공부 세션',
                                             style: TextStyle(
-                                              fontSize: rs(13),
+                                              fontSize: scaled(13),
                                               fontWeight: FontWeight.w700,
                                               color: colors.text,
                                             ),
@@ -426,19 +458,19 @@ class _FriendProfileScreenState extends State<FriendProfileScreen>
                                         Text(
                                           formatKDate(n.start),
                                           style: TextStyle(
-                                            fontSize: rs(11),
+                                            fontSize: scaled(11),
                                             color: colors.textFaint,
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height: rs(6)),
+                                    SizedBox(height: scaled(6)),
                                     Text(
                                       n.noteText!,
                                       maxLines: 4,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: rs(13),
+                                        fontSize: scaled(13),
                                         color: colors.textMuted,
                                         height: 20 / 13,
                                       ),

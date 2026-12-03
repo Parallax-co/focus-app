@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../services/photo.dart';
 import '../state/theme_controller.dart';
 import '../theme/themes.dart';
+import '../utils/format.dart';
 
 extension ThemeX on BuildContext {
   ThemePalette get colors => watch<ThemeController>().colors;
@@ -163,7 +164,7 @@ class PhotoImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bytes = dataUrlBytes(uri);
-    final error = (BuildContext _, Object __, StackTrace? ___) =>
+    Container error(BuildContext _, Object _, StackTrace? _) =>
         Container(color: context.colors.surfaceAlt);
     if (bytes != null) {
       return Image.memory(
@@ -185,7 +186,7 @@ Future<void> showPhotoPreview(BuildContext context, String uri) {
     barrierLabel: 'close',
     barrierColor: const Color.fromRGBO(0, 0, 0, 0.92),
     transitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (ctx, _, __) => GestureDetector(
+    pageBuilder: (ctx, _, _) => GestureDetector(
       onTap: () => Navigator.of(ctx).pop(),
       child: Material(
         color: Colors.transparent,
@@ -245,12 +246,12 @@ Future<T?> showAppSheet<T>(
     ),
     builder: (ctx) {
       final colors = ctx.colors;
-      final mq = MediaQuery.of(ctx);
+      final screen = MediaQuery.of(ctx);
       return Padding(
-        padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+        padding: EdgeInsets.only(bottom: screen.viewInsets.bottom),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: mq.size.height * maxHeightFactor,
+            maxHeight: screen.size.height * maxHeightFactor,
           ),
           child: Container(
             width: double.infinity,
@@ -300,8 +301,8 @@ Future<T?> showCardDialog<T>(
     barrierLabel: 'dismiss',
     barrierColor: const Color.fromRGBO(0, 0, 0, 0.52),
     transitionDuration: const Duration(milliseconds: 240),
-    transitionBuilder: (_, anim, __, child) {
-      final t = CurvedAnimation(
+    transitionBuilder: (_, anim, _, child) {
+      final curved = CurvedAnimation(
         parent: anim,
         curve: Curves.easeOutBack,
         reverseCurve: Curves.easeInCubic,
@@ -309,12 +310,12 @@ Future<T?> showCardDialog<T>(
       return FadeTransition(
         opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
         child: ScaleTransition(
-          scale: Tween(begin: 0.92, end: 1.0).animate(t),
+          scale: Tween(begin: 0.92, end: 1.0).animate(curved),
           child: child,
         ),
       );
     },
-    pageBuilder: (ctx, _, __) => PopScope(
+    pageBuilder: (ctx, _, _) => PopScope(
       canPop: dismissible,
       child: Center(
         child: Padding(
@@ -419,4 +420,65 @@ Future<void> showAlert(BuildContext context, String title, String message) {
       );
     },
   );
+}
+
+/// A value that must stay on one line (stat numbers like "39h 33m").
+/// On narrow screens, wider system fonts (iOS) or large text settings it
+/// shrinks to fit instead of wrapping onto a second line.
+class OneLineText extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  final AlignmentGeometry alignment;
+  const OneLineText(
+    this.text, {
+    super.key,
+    this.style,
+    this.alignment = Alignment.center,
+  });
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: alignment,
+    child: Text(text, style: style, maxLines: 1, softWrap: false),
+  );
+}
+
+/// Bold title + muted line, shown when a list has nothing in it yet.
+class EmptyMessage extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  const EmptyMessage({super.key, required this.title, this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: scaled(17),
+            fontWeight: FontWeight.w800,
+            color: colors.text,
+          ),
+        ),
+        if (subtitle != null) ...[
+          SizedBox(height: scaled(6)),
+          Text(
+            subtitle!,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: scaled(13),
+              color: colors.textFaint,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

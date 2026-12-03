@@ -4,46 +4,53 @@ import 'storage.dart';
 const int dayMs = 86400000;
 
 int startOfDay(int ts) {
-  final d = DateTime.fromMillisecondsSinceEpoch(ts);
-  return DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
+  final date = DateTime.fromMillisecondsSinceEpoch(ts);
+  return DateTime(date.year, date.month, date.day).millisecondsSinceEpoch;
 }
 
 /// Monday 00:00 of the week containing [date].
 DateTime weekMonday(DateTime date) {
   final diff = (date.weekday + 6) % 7; // weekday: Mon=1..Sun=7
-  final d = DateTime(date.year, date.month, date.day);
-  return DateTime(d.year, d.month, d.day - diff);
+  final day = DateTime(date.year, date.month, date.day);
+  return DateTime(day.year, day.month, day.day - diff);
 }
 
 Map<int, int> dailyTotals(List<Session> sessions) {
-  final map = <int, int>{};
-  for (final s in sessions) {
-    final key = startOfDay(s.startTime);
-    map[key] = (map[key] ?? 0) + s.durationMs;
+  final msByDay = <int, int>{};
+  for (final session in sessions) {
+    final key = startOfDay(session.startTime);
+    msByDay[key] = (msByDay[key] ?? 0) + session.durationMs;
   }
-  return map;
+  return msByDay;
 }
 
-/// Consecutive days ending today that have any study time.
+/// Consecutive days with any study time, ending today. Today hasn't ended
+/// yet, so until you study today the streak still counts up to yesterday
+/// (studied yesterday, not yet today → 1, not 0).
 int streakFrom(Map<int, int> daily) {
   var streak = 0;
-  var check = startOfDay(DateTime.now().millisecondsSinceEpoch);
-  while (daily.containsKey(check)) {
+  var day = startOfDay(DateTime.now().millisecondsSinceEpoch);
+  if (!daily.containsKey(day)) day = _prevDay(day);
+  while (daily.containsKey(day)) {
     streak++;
-    check = _prevDay(check);
+    day = _prevDay(day);
   }
   return streak;
 }
 
 /// Previous calendar day's start (DST-safe, unlike subtracting 86400000).
 int _prevDay(int dayStart) {
-  final d = DateTime.fromMillisecondsSinceEpoch(dayStart);
-  return DateTime(d.year, d.month, d.day - 1).millisecondsSinceEpoch;
+  final date = DateTime.fromMillisecondsSinceEpoch(dayStart);
+  return DateTime(date.year, date.month, date.day - 1).millisecondsSinceEpoch;
 }
 
 int prevDay(int dayStart) => _prevDay(dayStart);
 
 int addDays(int dayStart, int days) {
-  final d = DateTime.fromMillisecondsSinceEpoch(dayStart);
-  return DateTime(d.year, d.month, d.day + days).millisecondsSinceEpoch;
+  final date = DateTime.fromMillisecondsSinceEpoch(dayStart);
+  return DateTime(
+    date.year,
+    date.month,
+    date.day + days,
+  ).millisecondsSinceEpoch;
 }

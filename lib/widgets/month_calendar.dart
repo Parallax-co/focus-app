@@ -23,16 +23,18 @@ class _MonthCalendarState extends State<MonthCalendar> {
   static const _weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 
   static String _time(int ms) {
-    final mins = ms ~/ 60000;
-    if (mins <= 0) return ms > 0 ? '<1m' : '—';
-    final h = mins ~/ 60, m = mins % 60;
-    if (h == 0) return '${m}m';
-    return m == 0 ? '${h}h' : '${h}h ${m}m';
+    final totalMinutes = ms ~/ 60000;
+    if (totalMinutes <= 0) return ms > 0 ? '<1m' : '—';
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours == 0) return '${minutes}m';
+    if (minutes == 0) return '${hours}h';
+    return '${hours}h ${minutes}m';
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final isCurrent = _month.year == now.year && _month.month == now.month;
@@ -42,11 +44,11 @@ class _MonthCalendarState extends State<MonthCalendar> {
 
     // Fill: none / under 1h / 1–3h / 3h+.
     (Color, Color) look(int ms, bool isToday) {
-      if (isToday) return (c.secondary, c.onSecondary);
-      if (ms <= 0) return (c.surfaceAlt, c.text);
-      if (ms < 3600000) return (c.tintStrong, c.ink);
-      if (ms < 3 * 3600000) return (c.primary, Colors.white);
-      return (c.heat.last, c.bg);
+      if (isToday) return (colors.secondary, colors.onSecondary);
+      if (ms <= 0) return (colors.surfaceAlt, colors.text);
+      if (ms < 3600000) return (colors.tintStrong, colors.ink);
+      if (ms < 3 * 3600000) return (colors.primary, Colors.white);
+      return (colors.heat.last, colors.bg);
     }
 
     Widget pillBtn(IconData icon, VoidCallback? onTap) => Tap(
@@ -56,8 +58,8 @@ class _MonthCalendarState extends State<MonthCalendar> {
         child: Container(
           width: 32,
           height: 32,
-          decoration: BoxDecoration(color: c.bg, shape: BoxShape.circle),
-          child: Icon(icon, size: 20, color: c.text),
+          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
+          child: Icon(icon, size: 20, color: colors.text),
         ),
       ),
     );
@@ -66,52 +68,63 @@ class _MonthCalendarState extends State<MonthCalendar> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                children: [
-                  pillBtn(
-                    Icons.chevron_left_rounded,
-                    () => setState(
-                      () => _month = DateTime(_month.year, _month.month - 1),
+            Flexible(
+              flex: 3,
+              child: Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    pillBtn(
+                      Icons.chevron_left_rounded,
+                      () => setState(
+                        () => _month = DateTime(_month.year, _month.month - 1),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${_month.year}년 ${_month.month}월',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: c.text,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: OneLineText(
+                        '${_month.year}년 ${_month.month}월',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: colors.text,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  pillBtn(
-                    Icons.chevron_right_rounded,
-                    isCurrent
-                        ? null
-                        : () => setState(
-                            () => _month = DateTime(
-                              _month.year,
-                              _month.month + 1,
+                    const SizedBox(width: 10),
+                    pillBtn(
+                      Icons.chevron_right_rounded,
+                      isCurrent
+                          ? null
+                          : () => setState(
+                              () => _month = DateTime(
+                                _month.year,
+                                _month.month + 1,
+                              ),
                             ),
-                          ),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              '공부 캘린더',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: c.text,
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 2,
+              child: OneLineText(
+                '공부 캘린더',
+                alignment: Alignment.centerRight,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: colors.text,
+                ),
               ),
             ),
           ],
@@ -127,7 +140,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: c.textFaint,
+                    color: colors.textFaint,
                   ),
                 ),
               ),
@@ -168,7 +181,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                           ? BoxDecoration(
                               borderRadius: BorderRadius.circular(7),
                               border: Border.all(
-                                color: c.onSecondary,
+                                color: colors.onSecondary,
                                 width: 2,
                               ),
                             )
@@ -177,25 +190,30 @@ class _MonthCalendarState extends State<MonthCalendar> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '$day',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: fg,
+                          Flexible(
+                            child: OneLineText(
+                              '$day',
+                              alignment: Alignment.topLeft,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: fg,
+                              ),
                             ),
                           ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              future ? '' : _time(ms),
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.3,
-                                color: fg.withValues(
-                                  alpha: ms > 0 || isToday ? 0.9 : 0.45,
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.bottomLeft,
+                              child: Text(
+                                future ? '' : _time(ms),
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  color: fg.withValues(
+                                    alpha: ms > 0 || isToday ? 0.9 : 0.45,
+                                  ),
                                 ),
                               ),
                             ),
@@ -214,11 +232,11 @@ class _MonthCalendarState extends State<MonthCalendar> {
           spacing: 12,
           children: [
             for (final (col, label) in [
-              (c.surfaceAlt, '없음'),
-              (c.tintStrong, '~1h'),
-              (c.primary, '1~3h'),
-              (c.heat.last, '3h+'),
-              (c.secondary, '오늘'),
+              (colors.surfaceAlt, '없음'),
+              (colors.tintStrong, '~1h'),
+              (colors.primary, '1~3h'),
+              (colors.heat.last, '3h+'),
+              (colors.secondary, '오늘'),
             ])
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -229,7 +247,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                     decoration: BoxDecoration(
                       color: col,
                       borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: c.border),
+                      border: Border.all(color: colors.border),
                     ),
                   ),
                   const SizedBox(width: 5),
@@ -238,7 +256,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: c.textFaint,
+                      color: colors.textFaint,
                     ),
                   ),
                 ],

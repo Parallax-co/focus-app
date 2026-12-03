@@ -11,6 +11,26 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "monotask/timelapse")
             .setMethodCallHandler { call, result ->
+                if (call.method == "extractFrames") {
+                    val video = call.argument<String>("video")
+                    val dir = call.argument<String>("dir")
+                    val offsets = call.argument<List<Number>>("offsetsMs")?.map { it.toInt() }
+                    val maxSize = call.argument<Int>("maxSize") ?: 1280
+                    if (video == null || dir == null || offsets == null) {
+                        result.error("bad_args", "extractFrames needs video, dir, offsetsMs", null)
+                        return@setMethodCallHandler
+                    }
+                    val main = Handler(Looper.getMainLooper())
+                    Thread {
+                        try {
+                            val frames = TimelapseFrames.extract(video, dir, offsets, maxSize)
+                            main.post { result.success(frames) }
+                        } catch (e: Throwable) {
+                            main.post { result.error("extract_failed", e.message, null) }
+                        }
+                    }.start()
+                    return@setMethodCallHandler
+                }
                 if (call.method != "encode") {
                     result.notImplemented()
                     return@setMethodCallHandler

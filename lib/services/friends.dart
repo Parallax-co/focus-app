@@ -19,20 +19,24 @@ class FriendDoc {
   });
 
   factory FriendDoc.fromMap(Map<String, dynamic> d) => FriendDoc(
-        uid: d['uid'] as String? ?? '',
-        status: d['status'] as String? ?? 'pending',
-        direction: d['direction'] as String? ?? 'sent',
-        since: (d['since'] as num?)?.toInt() ?? 0,
-        displayName: d['displayName'] as String?,
-        email: d['email'] as String?,
-      );
+    uid: d['uid'] as String? ?? '',
+    status: d['status'] as String? ?? 'pending',
+    direction: d['direction'] as String? ?? 'sent',
+    since: (d['since'] as num?)?.toInt() ?? 0,
+    displayName: d['displayName'] as String?,
+    email: d['email'] as String?,
+  );
 }
 
 class UserSearchResult {
   final String uid;
   final String email;
   final String displayName;
-  const UserSearchResult({required this.uid, required this.email, required this.displayName});
+  const UserSearchResult({
+    required this.uid,
+    required this.email,
+    required this.displayName,
+  });
 }
 
 FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -51,7 +55,11 @@ Future<UserSearchResult?> searchUserByEmail(String email) async {
   if (clean.isEmpty) return null;
   final myUid = await _requireUid();
 
-  final snap = await _db.collection('users').where('emailLower', isEqualTo: clean).limit(1).get();
+  final snap = await _db
+      .collection('users')
+      .where('emailLower', isEqualTo: clean)
+      .limit(1)
+      .get();
   if (snap.docs.isEmpty) return null;
   final doc = snap.docs.first;
   if (doc.id == myUid) return null; // can't friend yourself
@@ -63,7 +71,11 @@ Future<UserSearchResult?> searchUserByEmail(String email) async {
   );
 }
 
-Future<void> sendFriendRequest(String targetUid, String targetDisplayName, String targetEmail) async {
+Future<void> sendFriendRequest(
+  String targetUid,
+  String targetDisplayName,
+  String targetEmail,
+) async {
   final myUid = await _requireUid();
   if (myUid == targetUid) return;
 
@@ -72,40 +84,72 @@ Future<void> sendFriendRequest(String targetUid, String targetDisplayName, Strin
   final myEmail = me?['email'] as String? ?? '';
   final now = DateTime.now().millisecondsSinceEpoch;
 
-  await _db.collection('users').doc(myUid).collection('friends').doc(targetUid).set({
-    'uid': targetUid,
-    'status': 'pending',
-    'direction': 'sent',
-    'since': now,
-    'displayName': targetDisplayName,
-    'email': targetEmail,
-  });
-  await _db.collection('users').doc(targetUid).collection('friends').doc(myUid).set({
-    'uid': myUid,
-    'status': 'pending',
-    'direction': 'received',
-    'since': now,
-    'displayName': myDisplayName,
-    'email': myEmail,
-  });
+  await _db
+      .collection('users')
+      .doc(myUid)
+      .collection('friends')
+      .doc(targetUid)
+      .set({
+        'uid': targetUid,
+        'status': 'pending',
+        'direction': 'sent',
+        'since': now,
+        'displayName': targetDisplayName,
+        'email': targetEmail,
+      });
+  await _db
+      .collection('users')
+      .doc(targetUid)
+      .collection('friends')
+      .doc(myUid)
+      .set({
+        'uid': myUid,
+        'status': 'pending',
+        'direction': 'received',
+        'since': now,
+        'displayName': myDisplayName,
+        'email': myEmail,
+      });
 }
 
 Future<void> acceptFriendRequest(String otherUid) async {
   final myUid = await _requireUid();
-  await _db.collection('users').doc(myUid).collection('friends').doc(otherUid)
+  await _db
+      .collection('users')
+      .doc(myUid)
+      .collection('friends')
+      .doc(otherUid)
       .set({'status': 'accepted'}, SetOptions(merge: true));
-  await _db.collection('users').doc(otherUid).collection('friends').doc(myUid)
+  await _db
+      .collection('users')
+      .doc(otherUid)
+      .collection('friends')
+      .doc(myUid)
       .set({'status': 'accepted'}, SetOptions(merge: true));
 }
 
 Future<void> removeFriend(String otherUid) async {
   final myUid = await _requireUid();
-  await _db.collection('users').doc(myUid).collection('friends').doc(otherUid).delete();
-  await _db.collection('users').doc(otherUid).collection('friends').doc(myUid).delete();
+  await _db
+      .collection('users')
+      .doc(myUid)
+      .collection('friends')
+      .doc(otherUid)
+      .delete();
+  await _db
+      .collection('users')
+      .doc(otherUid)
+      .collection('friends')
+      .doc(myUid)
+      .delete();
 }
 
 Future<List<FriendDoc>> getMyFriends() async {
   final myUid = await _requireUid();
-  final snap = await _db.collection('users').doc(myUid).collection('friends').get();
+  final snap = await _db
+      .collection('users')
+      .doc(myUid)
+      .collection('friends')
+      .get();
   return snap.docs.map((d) => FriendDoc.fromMap(d.data())).toList();
 }

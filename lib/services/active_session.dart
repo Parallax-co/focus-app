@@ -17,6 +17,7 @@ class ActiveFocusSession {
   final FocusMode mode;
   final int? targetMs;
   final LearningContract? contract;
+
   /// Face mask for the timelapse (FaceMask.name); the camera always records.
   final String faceMask;
   const ActiveFocusSession({
@@ -34,13 +35,13 @@ class ActiveFocusSession {
   }
 
   Map<String, dynamic> toJson() => {
-        'sessionId': sessionId,
-        'startTime': startTime,
-        'mode': mode.name,
-        if (mode == FocusMode.timer && targetMs != null) 'targetMs': targetMs,
-        if (contract != null) 'contract': contract!.toMap(),
-        'faceMask': faceMask,
-      };
+    'sessionId': sessionId,
+    'startTime': startTime,
+    'mode': mode.name,
+    if (mode == FocusMode.timer && targetMs != null) 'targetMs': targetMs,
+    if (contract != null) 'contract': contract!.toMap(),
+    'faceMask': faceMask,
+  };
 }
 
 Future<ActiveFocusSession?> readActiveSession() async {
@@ -48,20 +49,33 @@ Future<ActiveFocusSession?> readActiveSession() async {
   final raw = prefs.getString(_key);
   if (raw == null) return null;
   try {
-    final p = jsonDecode(raw);
-    if (p is! Map || p['sessionId'] is! String || p['startTime'] is! num) return null;
-    final mode = p['mode'] == 'timer' ? FocusMode.timer : FocusMode.stopwatch;
-    final t = p['targetMs'];
-    final targetMs = mode == FocusMode.timer && t is num && t > 0 ? t.toInt() : null;
+    final saved = jsonDecode(raw);
+    if (saved is! Map ||
+        saved['sessionId'] is! String ||
+        saved['startTime'] is! num) {
+      return null;
+    }
+    final mode = saved['mode'] == 'timer'
+        ? FocusMode.timer
+        : FocusMode.stopwatch;
+    final savedTarget = saved['targetMs'];
+    final targetMs =
+        mode == FocusMode.timer && savedTarget is num && savedTarget > 0
+        ? savedTarget.toInt()
+        : null;
     return ActiveFocusSession(
-      sessionId: p['sessionId'] as String,
-      startTime: (p['startTime'] as num).toInt(),
+      sessionId: saved['sessionId'] as String,
+      startTime: (saved['startTime'] as num).toInt(),
       mode: mode,
       targetMs: targetMs,
-      contract: p['contract'] is Map
-          ? LearningContract.fromMap(Map<String, dynamic>.from(p['contract'] as Map))
+      contract: saved['contract'] is Map
+          ? LearningContract.fromMap(
+              Map<String, dynamic>.from(saved['contract'] as Map),
+            )
           : null,
-      faceMask: p['faceMask'] is String ? p['faceMask'] as String : 'none',
+      faceMask: saved['faceMask'] is String
+          ? saved['faceMask'] as String
+          : 'none',
     );
   } catch (_) {
     return null;

@@ -2,4 +2,6 @@
 <resources>
     <!-- Native launch background; matches the Flutter splash so there's no flash. -->
     <color name="splash_navy">#2350C8</color>
+    <!-- App icon background behind the white "O". -->
+    <color name="ic_launcher_background">#2350C8</color>
 </resources>

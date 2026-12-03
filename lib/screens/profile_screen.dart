@@ -35,32 +35,37 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteFocusReload {
   void onRouteFocused() => _load();
 
   Future<void> _load() async {
-    final s = await getSessions();
-    if (mounted) setState(() => _sessions = s);
+    final sessions = await getSessions();
+    if (mounted) setState(() => _sessions = sessions);
   }
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     final user = context.watch<User?>();
     // Reload sessions when the signed-in account changes.
     return Scaffold(
-      backgroundColor: colors.pageBg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(rs(24), rs(20), rs(24), rs(16)),
+              padding: EdgeInsets.fromLTRB(
+                scaled(24),
+                scaled(20),
+                scaled(24),
+                scaled(16),
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       '프로필',
                       style: TextStyle(
-                        fontSize: rs(22),
+                        fontSize: scaled(22),
                         fontWeight: FontWeight.w800,
                         color: colors.text,
                         letterSpacing: -0.5,
@@ -72,7 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteFocusReload {
                       onTap: () => FirebaseAuth.instance.signOut(),
                       child: AppIcon(
                         'log-out-outline',
-                        size: rs(20),
+                        size: scaled(20),
                         color: colors.textFaint,
                       ),
                     ),
@@ -115,18 +120,18 @@ class _LoggedOut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: rs(32)),
+        padding: EdgeInsets.symmetric(horizontal: scaled(32)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: rs(80),
-              height: rs(80),
-              margin: EdgeInsets.only(bottom: rs(20)),
+              width: scaled(80),
+              height: scaled(80),
+              margin: EdgeInsets.only(bottom: scaled(20)),
               decoration: BoxDecoration(
                 color: colors.surface,
                 shape: BoxShape.circle,
@@ -134,7 +139,7 @@ class _LoggedOut extends StatelessWidget {
               alignment: Alignment.center,
               child: AppIcon(
                 'person-outline',
-                size: rs(34),
+                size: scaled(34),
                 color: colors.textFaint,
               ),
             ),
@@ -142,28 +147,28 @@ class _LoggedOut extends StatelessWidget {
               '로그인이 필요해요',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: rs(22),
+                fontSize: scaled(22),
                 fontWeight: FontWeight.w800,
                 color: colors.text,
               ),
             ),
-            SizedBox(height: rs(8)),
+            SizedBox(height: scaled(8)),
             Text(
               '로그인하면 공부 기록을\n어디서든 확인할 수 있어요',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: rs(14),
+                fontSize: scaled(14),
                 color: colors.textFaint,
                 height: 22 / 14,
               ),
             ),
-            SizedBox(height: rs(36)),
+            SizedBox(height: scaled(36)),
             Tap(
               activeOpacity: 0.85,
               onTap: onLogin,
               child: Container(
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(vertical: rs(16)),
+                padding: EdgeInsets.symmetric(vertical: scaled(16)),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.primary,
@@ -175,18 +180,18 @@ class _LoggedOut extends StatelessWidget {
                   style: TextStyle(
                     color: colors.onPrimary,
                     fontWeight: FontWeight.w800,
-                    fontSize: rs(15),
+                    fontSize: scaled(15),
                   ),
                 ),
               ),
             ),
-            SizedBox(height: rs(12)),
+            SizedBox(height: scaled(12)),
             Tap(
               activeOpacity: 0.85,
               onTap: onSignup,
               child: Container(
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(vertical: rs(16)),
+                padding: EdgeInsets.symmetric(vertical: scaled(16)),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.surface,
@@ -197,7 +202,7 @@ class _LoggedOut extends StatelessWidget {
                   style: TextStyle(
                     color: colors.textMuted,
                     fontWeight: FontWeight.w700,
-                    fontSize: rs(15),
+                    fontSize: scaled(15),
                   ),
                 ),
               ),
@@ -224,7 +229,7 @@ class _LoggedIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     final email = user.email ?? 'user@email.com';
     final name = user.displayName ?? email.split('@').first;
@@ -234,8 +239,13 @@ class _LoggedIn extends StatelessWidget {
         daily[startOfDay(DateTime.now().millisecondsSinceEpoch)] ?? 0;
 
     Widget section(String label, List<_MenuRow> rows) => Container(
-      margin: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(16)),
-      padding: EdgeInsets.fromLTRB(rs(20), rs(6), rs(20), rs(6)),
+      margin: EdgeInsets.fromLTRB(scaled(24), 0, scaled(24), scaled(16)),
+      padding: EdgeInsets.fromLTRB(
+        scaled(20),
+        scaled(6),
+        scaled(20),
+        scaled(6),
+      ),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(kSharp),
@@ -244,11 +254,11 @@ class _LoggedIn extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.only(top: rs(16), bottom: rs(4)),
+            padding: EdgeInsets.only(top: scaled(16), bottom: scaled(4)),
             child: Text(
               label,
               style: TextStyle(
-                fontSize: rs(11),
+                fontSize: scaled(11),
                 color: colors.textFaint,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -267,16 +277,16 @@ class _LoggedIn extends StatelessWidget {
       duration: const Duration(milliseconds: 350),
       builder: (_, v, child) => Opacity(opacity: v, child: child),
       child: ListView(
-        padding: EdgeInsets.only(bottom: rs(48)),
+        padding: EdgeInsets.only(bottom: scaled(48)),
         children: staggered([
           Padding(
-            padding: EdgeInsets.only(top: rs(12), bottom: rs(28)),
+            padding: EdgeInsets.only(top: scaled(12), bottom: scaled(28)),
             child: Column(
               children: [
                 Container(
-                  width: rs(88),
-                  height: rs(88),
-                  margin: EdgeInsets.only(bottom: rs(14)),
+                  width: scaled(88),
+                  height: scaled(88),
+                  margin: EdgeInsets.only(bottom: scaled(14)),
                   decoration: BoxDecoration(
                     color: colors.primaryDark,
                     shape: BoxShape.circle,
@@ -285,7 +295,7 @@ class _LoggedIn extends StatelessWidget {
                   child: Text(
                     initialsOf(name),
                     style: TextStyle(
-                      fontSize: rs(30),
+                      fontSize: scaled(30),
                       fontWeight: FontWeight.w800,
                       color: colors.onPrimary,
                     ),
@@ -294,15 +304,18 @@ class _LoggedIn extends StatelessWidget {
                 Text(
                   name,
                   style: TextStyle(
-                    fontSize: rs(20),
+                    fontSize: scaled(20),
                     fontWeight: FontWeight.w800,
                     color: colors.text,
                   ),
                 ),
-                SizedBox(height: rs(4)),
+                SizedBox(height: scaled(4)),
                 Text(
                   email,
-                  style: TextStyle(fontSize: rs(13), color: colors.textFaint),
+                  style: TextStyle(
+                    fontSize: scaled(13),
+                    color: colors.textFaint,
+                  ),
                 ),
               ],
             ),
@@ -409,15 +422,18 @@ class StatPillRow extends StatelessWidget {
   const StatPillRow({super.key, required this.left, required this.right});
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(16)),
-      child: Row(
-        children: [
-          Expanded(child: left),
-          SizedBox(width: rs(10)),
-          Expanded(child: right),
-        ],
+      padding: EdgeInsets.fromLTRB(scaled(24), 0, scaled(24), scaled(16)),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: left),
+            SizedBox(width: scaled(10)),
+            Expanded(child: right),
+          ],
+        ),
       ),
     );
   }
@@ -438,7 +454,7 @@ class StatPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -447,17 +463,18 @@ class StatPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AppIcon(
             icon,
-            size: rs(14),
+            size: scaled(14),
             color: green ? colors.onSecondary : colors.primary,
           ),
           const SizedBox(height: 4),
-          Text(
+          OneLineText(
             value,
             style: TextStyle(
-              fontSize: rs(17),
+              fontSize: scaled(17),
               fontWeight: FontWeight.w800,
               color: green ? colors.onSecondary : colors.text,
             ),
@@ -466,8 +483,10 @@ class StatPill extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: rs(10),
-              color: green ? colors.onSecondary.withValues(alpha: 0.7) : colors.textFaint,
+              fontSize: scaled(10),
+              color: green
+                  ? colors.onSecondary.withValues(alpha: 0.7)
+                  : colors.textFaint,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,
             ),
@@ -505,13 +524,13 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return Tap(
       activeOpacity: 0.7,
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: rs(15)),
+        padding: EdgeInsets.symmetric(vertical: scaled(15)),
         decoration: BoxDecoration(
           border: divider
               ? Border(bottom: BorderSide(color: colors.borderSoft))
@@ -520,19 +539,19 @@ class _MenuRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: rs(20),
+              width: scaled(20),
               child: AppIcon(
                 icon,
-                size: rs(15),
+                size: scaled(15),
                 color: destructive ? colors.danger : colors.primary,
               ),
             ),
-            SizedBox(width: rs(14)),
+            SizedBox(width: scaled(14)),
             Expanded(
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: rs(14),
+                  fontSize: scaled(14),
                   color: destructive ? colors.danger : colors.text,
                   fontWeight: FontWeight.w600,
                 ),
@@ -540,18 +559,22 @@ class _MenuRow extends StatelessWidget {
             ),
             if (value != null)
               Padding(
-                padding: EdgeInsets.only(right: rs(6)),
+                padding: EdgeInsets.only(right: scaled(6)),
                 child: Text(
                   value!,
                   style: TextStyle(
-                    fontSize: rs(13),
+                    fontSize: scaled(13),
                     color: colors.textFaint,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             if (!destructive)
-              AppIcon('chevron-forward', size: rs(14), color: colors.textFaint),
+              AppIcon(
+                'chevron-forward',
+                size: scaled(14),
+                color: colors.textFaint,
+              ),
           ],
         ),
       ),
@@ -567,7 +590,7 @@ class _SheetHeader extends StatelessWidget {
   const _SheetHeader(this.title, this.sub);
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,23 +602,23 @@ class _SheetHeader extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: rs(20),
+                  fontSize: scaled(20),
                   fontWeight: FontWeight.w800,
                   color: colors.text,
                 ),
               ),
-              SizedBox(height: rs(4)),
+              SizedBox(height: scaled(4)),
               Text(
                 sub,
-                style: TextStyle(fontSize: rs(13), color: colors.textFaint),
+                style: TextStyle(fontSize: scaled(13), color: colors.textFaint),
               ),
-              SizedBox(height: rs(20)),
+              SizedBox(height: scaled(20)),
             ],
           ),
         ),
         Tap(
           onTap: () => Navigator.of(context).pop(),
-          child: AppIcon('close', size: rs(22), color: colors.textFaint),
+          child: AppIcon('close', size: scaled(22), color: colors.textFaint),
         ),
       ],
     );
@@ -620,11 +643,14 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return Container(
-      margin: EdgeInsets.only(bottom: rs(bottom)),
-      padding: EdgeInsets.symmetric(horizontal: rs(16), vertical: rs(2)),
+      margin: EdgeInsets.only(bottom: scaled(bottom)),
+      padding: EdgeInsets.symmetric(
+        horizontal: scaled(16),
+        vertical: scaled(2),
+      ),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(kSharp),
@@ -637,7 +663,7 @@ class _Field extends StatelessWidget {
         autocorrect: false,
         enableSuggestions: !obscure,
         textCapitalization: TextCapitalization.none,
-        style: TextStyle(fontSize: rs(15), color: colors.text),
+        style: TextStyle(fontSize: scaled(15), color: colors.text),
         decoration: InputDecoration(
           border: InputBorder.none,
           hintText: hint,
@@ -659,13 +685,13 @@ class _SubmitButton extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return Tap(
       activeOpacity: 0.85,
       onTap: enabled ? onTap : null,
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: rs(16)),
+        padding: EdgeInsets.symmetric(vertical: scaled(16)),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: enabled ? colors.primary : colors.border,
@@ -676,7 +702,7 @@ class _SubmitButton extends StatelessWidget {
           style: TextStyle(
             color: colors.onPrimary,
             fontWeight: FontWeight.w800,
-            fontSize: rs(15),
+            fontSize: scaled(15),
           ),
         ),
       ),
@@ -779,8 +805,9 @@ class _LoginSheetState extends State<_LoginSheet> {
     try {
       await requestPasswordReset(_cleanEmail);
       _password.clear();
-      if (mounted)
+      if (mounted) {
         setState(() => _message = '비밀번호 재설정 이메일을 보냈습니다. 메일함을 확인해주세요.');
+      }
     } catch (_) {
       if (mounted) setState(() => _error = '오류가 발생했습니다.');
     } finally {
@@ -790,7 +817,7 @@ class _LoginSheetState extends State<_LoginSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return SingleChildScrollView(
       child: Column(
@@ -806,27 +833,27 @@ class _LoginSheetState extends State<_LoginSheet> {
           _Field(controller: _password, hint: '••••••••', obscure: true),
           if (_error != null)
             Padding(
-              padding: EdgeInsets.only(bottom: rs(8)),
+              padding: EdgeInsets.only(bottom: scaled(8)),
               child: Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: colors.danger, fontSize: rs(12)),
+                style: TextStyle(color: colors.danger, fontSize: scaled(12)),
               ),
             ),
           if (_message != null)
             Padding(
-              padding: EdgeInsets.only(bottom: rs(8)),
+              padding: EdgeInsets.only(bottom: scaled(8)),
               child: Text(
                 _message!,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: colors.primary,
-                  fontSize: rs(12),
+                  fontSize: scaled(12),
                   height: 18 / 12,
                 ),
               ),
             ),
-          SizedBox(height: rs(4)),
+          SizedBox(height: scaled(4)),
           _SubmitButton(
             label: _loading
                 ? '...'
@@ -838,14 +865,14 @@ class _LoginSheetState extends State<_LoginSheet> {
           ),
           if (!_signup)
             Padding(
-              padding: EdgeInsets.only(top: rs(14)),
+              padding: EdgeInsets.only(top: scaled(14)),
               child: Center(
                 child: Tap(
                   onTap: _loading ? null : _reset,
                   child: Text(
                     '비밀번호를 잊으셨나요?',
                     style: TextStyle(
-                      fontSize: rs(13),
+                      fontSize: scaled(13),
                       color: colors.primary,
                       fontWeight: FontWeight.w700,
                     ),
@@ -854,7 +881,7 @@ class _LoginSheetState extends State<_LoginSheet> {
               ),
             ),
           Padding(
-            padding: EdgeInsets.only(top: rs(14)),
+            padding: EdgeInsets.only(top: scaled(14)),
             child: Center(
               child: Tap(
                 onTap: () => setState(() {
@@ -864,7 +891,10 @@ class _LoginSheetState extends State<_LoginSheet> {
                 }),
                 child: Text(
                   _signup ? '이미 계정이 있어요 → 로그인' : '계정이 없어요 → 회원가입',
-                  style: TextStyle(fontSize: rs(13), color: colors.textMuted),
+                  style: TextStyle(
+                    fontSize: scaled(13),
+                    color: colors.textMuted,
+                  ),
                 ),
               ),
             ),
@@ -909,7 +939,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return SingleChildScrollView(
       child: Column(
@@ -918,11 +948,11 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
         children: [
           const _SheetHeader('프로필 수정', '표시 이름을 변경하세요'),
           Padding(
-            padding: EdgeInsets.only(bottom: rs(6)),
+            padding: EdgeInsets.only(bottom: scaled(6)),
             child: Text(
               '이름',
               style: TextStyle(
-                fontSize: rs(12),
+                fontSize: scaled(12),
                 color: colors.textMuted,
                 fontWeight: FontWeight.w600,
               ),
@@ -1008,15 +1038,15 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     final mismatch = _confirm.text.isNotEmpty && _next.text != _confirm.text;
     Widget label(String t) => Padding(
-      padding: EdgeInsets.only(bottom: rs(6)),
+      padding: EdgeInsets.only(bottom: scaled(6)),
       child: Text(
         t,
         style: TextStyle(
-          fontSize: rs(12),
+          fontSize: scaled(12),
           color: colors.textMuted,
           fontWeight: FontWeight.w600,
         ),
@@ -1041,21 +1071,21 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           ),
           if (mismatch)
             Padding(
-              padding: EdgeInsets.only(bottom: rs(8)),
+              padding: EdgeInsets.only(bottom: scaled(8)),
               child: Text(
                 '비밀번호가 일치하지 않습니다.',
-                style: TextStyle(color: colors.danger, fontSize: rs(12)),
+                style: TextStyle(color: colors.danger, fontSize: scaled(12)),
               ),
             ),
           if (_error != null)
             Padding(
-              padding: EdgeInsets.only(bottom: rs(8)),
+              padding: EdgeInsets.only(bottom: scaled(8)),
               child: Text(
                 _error!,
-                style: TextStyle(color: colors.danger, fontSize: rs(12)),
+                style: TextStyle(color: colors.danger, fontSize: scaled(12)),
               ),
             ),
-          SizedBox(height: rs(4)),
+          SizedBox(height: scaled(4)),
           _SubmitButton(
             label: _loading ? '변경 중...' : '변경하기',
             enabled: _valid,
@@ -1075,30 +1105,32 @@ class _NotificationsSheet extends StatefulWidget {
 
 class _NotificationsSheetState extends State<_NotificationsSheet> {
   // Same as RN: UI-only toggles (not persisted, no notifications scheduled yet).
-  bool _daily = true, _streak = true, _review = false;
+  bool _daily = true;
+  bool _streak = true;
+  bool _review = false;
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     final rows = [
-      (
-        '매일 공부 알림',
-        '매일 오전 9시에 알려드려요',
-        _daily,
-        (bool v) => setState(() => _daily = v),
+      _SwitchRow(
+        title: '매일 공부 알림',
+        subtitle: '매일 오전 9시에 알려드려요',
+        isOn: _daily,
+        onChanged: (isOn) => setState(() => _daily = isOn),
       ),
-      (
-        '연속 기록 알림',
-        '스트릭이 끊길 것 같으면 알려드려요',
-        _streak,
-        (bool v) => setState(() => _streak = v),
+      _SwitchRow(
+        title: '연속 기록 알림',
+        subtitle: '스트릭이 끊길 것 같으면 알려드려요',
+        isOn: _streak,
+        onChanged: (isOn) => setState(() => _streak = isOn),
       ),
-      (
-        '복습 노트 알림',
-        '미작성 노트가 있으면 알려드려요',
-        _review,
-        (bool v) => setState(() => _review = v),
+      _SwitchRow(
+        title: '복습 노트 알림',
+        subtitle: '미작성 노트가 있으면 알려드려요',
+        isOn: _review,
+        onChanged: (isOn) => setState(() => _review = isOn),
       ),
     ];
     return Column(
@@ -1106,10 +1138,10 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const _SheetHeader('알림 설정', '받고 싶은 알림을 선택하세요'),
-        SizedBox(height: rs(4)),
+        SizedBox(height: scaled(4)),
         for (var i = 0; i < rows.length; i++)
           Container(
-            padding: EdgeInsets.symmetric(vertical: rs(14)),
+            padding: EdgeInsets.symmetric(vertical: scaled(14)),
             decoration: BoxDecoration(
               border: i < rows.length - 1
                   ? Border(bottom: BorderSide(color: colors.borderSoft))
@@ -1122,18 +1154,18 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        rows[i].$1,
+                        rows[i].title,
                         style: TextStyle(
-                          fontSize: rs(14),
+                          fontSize: scaled(14),
                           fontWeight: FontWeight.w700,
                           color: colors.text,
                         ),
                       ),
-                      SizedBox(height: rs(2)),
+                      SizedBox(height: scaled(2)),
                       Text(
-                        rows[i].$2,
+                        rows[i].subtitle,
                         style: TextStyle(
-                          fontSize: rs(12),
+                          fontSize: scaled(12),
                           color: colors.textFaint,
                         ),
                       ),
@@ -1141,8 +1173,8 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                   ),
                 ),
                 Switch.adaptive(
-                  value: rows[i].$3,
-                  onChanged: rows[i].$4,
+                  value: rows[i].isOn,
+                  onChanged: rows[i].onChanged,
                   activeTrackColor: colors.primary,
                   inactiveTrackColor: colors.border,
                   thumbColor: const WidgetStatePropertyAll(Colors.white),
@@ -1158,69 +1190,96 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
   }
 }
 
+/// One on/off row in the notifications sheet.
+class _SwitchRow {
+  final String title;
+  final String subtitle;
+  final bool isOn;
+  final ValueChanged<bool> onChanged;
+  const _SwitchRow({
+    required this.title,
+    required this.subtitle,
+    required this.isOn,
+    required this.onChanged,
+  });
+}
+
+/// One choice in the 화면 모드 picker.
+class _ThemeModeOption {
+  final ThemeModePref mode;
+  final String label;
+  final String icon;
+  const _ThemeModeOption(this.mode, this.label, this.icon);
+}
+
 class _ThemeSheet extends StatelessWidget {
   const _ThemeSheet();
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final ctl = context.watch<ThemeController>();
-    final colors = ctl.colors;
+    final scaled = ScreenScale.of(context);
+    final themeController = context.watch<ThemeController>();
+    final colors = themeController.colors;
     const modes = [
-      (ThemeModePref.time, '시간', 'time-outline'),
-      (ThemeModePref.light, '라이트', 'sunny-outline'),
-      (ThemeModePref.dark, '다크', 'moon-outline'),
-      (ThemeModePref.system, '시스템', 'phone-portrait-outline'),
+      _ThemeModeOption(ThemeModePref.light, '라이트', 'sunny-outline'),
+      _ThemeModeOption(ThemeModePref.dark, '다크', 'moon-outline'),
+      _ThemeModeOption(ThemeModePref.system, '시스템', 'phone-portrait-outline'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const _SheetHeader('화면 모드', '시간에 따라 바뀌는 하늘, 또는 밝은 화면과 어두운 화면'),
+        const _SheetHeader('화면 모드', '밝은 화면, 어두운 화면, 또는 휴대폰 설정 그대로'),
         Flexible(
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  padding: EdgeInsets.all(rs(4)),
-                  margin: EdgeInsets.only(bottom: rs(24)),
+                  padding: EdgeInsets.all(scaled(4)),
+                  margin: EdgeInsets.only(bottom: scaled(24)),
                   decoration: BoxDecoration(
                     color: colors.surface,
                     borderRadius: BorderRadius.circular(kSharp),
                   ),
                   child: Row(
                     children: [
-                      for (final m in modes)
+                      for (final option in modes)
                         Expanded(
                           child: Tap(
                             activeOpacity: 0.85,
-                            onTap: () => ctl.setThemeMode(m.$1),
+                            onTap: () =>
+                                themeController.setThemeMode(option.mode),
                             child: Container(
-                              padding: EdgeInsets.symmetric(vertical: rs(10)),
+                              padding: EdgeInsets.symmetric(
+                                vertical: scaled(10),
+                              ),
                               decoration: BoxDecoration(
-                                color: ctl.themeMode == m.$1
+                                color: themeController.themeMode == option.mode
                                     ? colors.bg
                                     : Colors.transparent,
-                                borderRadius: BorderRadius.circular(rs(11)),
+                                borderRadius: BorderRadius.circular(scaled(11)),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   AppIcon(
-                                    m.$3,
-                                    size: rs(14),
-                                    color: ctl.themeMode == m.$1
+                                    option.icon,
+                                    size: scaled(14),
+                                    color:
+                                        themeController.themeMode == option.mode
                                         ? colors.primary
                                         : colors.textFaint,
                                   ),
-                                  SizedBox(width: rs(6)),
+                                  SizedBox(width: scaled(6)),
                                   Text(
-                                    m.$2,
+                                    option.label,
                                     style: TextStyle(
-                                      fontSize: rs(13),
+                                      fontSize: scaled(13),
                                       fontWeight: FontWeight.w700,
-                                      color: ctl.themeMode == m.$1
+                                      color:
+                                          themeController.themeMode ==
+                                              option.mode
                                           ? colors.text
                                           : colors.textFaint,
                                     ),

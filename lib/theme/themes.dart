@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 class ThemePalette {
   final Color bg; // main screen background
-  final Color pageBg; // Scaffold background: clear, so the day/night sky shows through
   final Color surface; // cards, sections, input backgrounds
   final Color surfaceAlt; // nested surfaces
   final Color surfaceDark; // focus screen background (always dark, themed)
@@ -21,7 +20,8 @@ class ThemePalette {
   final Color danger;
   final Color warning;
   final List<Color> heat; // heatmap scale (6, low → high)
-  final Color secondary; // moon yellow: highlights only (goal ring, today, records)
+  final Color
+  secondary; // moon yellow: highlights only (goal ring, today, records)
   final Color onSecondary;
   final Color tint; // pale blue card fill
   final Color tintStrong; // stronger blue tint
@@ -29,7 +29,6 @@ class ThemePalette {
 
   const ThemePalette({
     required this.bg,
-    required this.pageBg,
     required this.surface,
     required this.surfaceAlt,
     required this.surfaceDark,
@@ -53,8 +52,8 @@ class ThemePalette {
   });
 }
 
-/// [time] follows the clock: light in the morning and day, dark from evening.
-enum ThemeModePref { time, light, dark, system }
+/// Light, dark, or [system]: follow the phone's own light/dark setting.
+enum ThemeModePref { light, dark, system }
 
 class ThemeMeta {
   final String label;
@@ -68,8 +67,7 @@ class ThemeMeta {
 }
 
 Color _c(int hex) => Color(0xFF000000 | hex);
-Color _rgba(int r, int g, int b, double a) =>
-    Color.fromRGBO(r, g, b, a);
+Color _rgba(int r, int g, int b, double a) => Color.fromRGBO(r, g, b, a);
 
 const _dangerL = Color(0xFFC25450);
 const _warningL = Color(0xFFC8A04A);
@@ -82,7 +80,6 @@ final blue = ThemeMeta(
   label: '블루',
   light: ThemePalette(
     bg: _c(0xFFFFFF),
-    pageBg: _c(0xFFFFFF),
     surface: _c(0xF1F3F7),
     surfaceAlt: _c(0xE3E6EE),
     surfaceDark: _c(0x0A1228),
@@ -97,14 +94,20 @@ final blue = ThemeMeta(
     borderSoft: _softBorderL,
     danger: _dangerL,
     warning: _warningL,
-    heat: [_c(0xF1F3F7), _c(0xDCE6FF), _c(0xB3CAFF), _c(0x2350C8), _c(0x1A3E9E), _c(0x141A33)],
+    heat: [
+      _c(0xF1F3F7),
+      _c(0xDCE6FF),
+      _c(0xB3CAFF),
+      _c(0x2350C8),
+      _c(0x1A3E9E),
+      _c(0x141A33),
+    ],
     tint: _c(0xDCE6FF),
     tintStrong: _c(0xB3CAFF),
     ink: _c(0x141A33),
   ),
   dark: ThemePalette(
     bg: _c(0x121A36),
-    pageBg: _c(0x121A36),
     surface: _c(0x1E2748),
     surfaceAlt: _c(0x2C3760),
     surfaceDark: _c(0x070B16),
@@ -119,7 +122,14 @@ final blue = ThemeMeta(
     borderSoft: _softBorderD,
     danger: _dangerD,
     warning: _warningD,
-    heat: [_c(0x1E2748), _c(0x2C3760), _c(0xB3CAFF), _c(0x3A66E0), _c(0x2C55C8), _c(0xFFFFFF)],
+    heat: [
+      _c(0x1E2748),
+      _c(0x2C3760),
+      _c(0xB3CAFF),
+      _c(0x3A66E0),
+      _c(0x2C55C8),
+      _c(0xFFFFFF),
+    ],
     tint: _c(0xDCE6FF),
     tintStrong: _c(0xB3CAFF),
     ink: _c(0x0B1028),
@@ -129,7 +139,7 @@ final blue = ThemeMeta(
 /// The app's one colour theme (navy blue), in light and dark.
 final ThemeMeta appTheme = blue;
 
-const ThemeModePref defaultThemeMode = ThemeModePref.time;
+const ThemeModePref defaultThemeMode = ThemeModePref.system;
 
 /// Wordmark/light-on-dark text colour used on the focus screen.
 const Color wordmarkColor = Color(0xFFE6EDFA);

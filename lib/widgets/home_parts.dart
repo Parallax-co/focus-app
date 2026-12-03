@@ -87,7 +87,7 @@ class TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final progress = goalMs <= 0 ? 0.0 : (todayMs / goalMs).clamp(0.0, 1.0);
     const white = Colors.white;
     TextStyle small = TextStyle(
@@ -95,30 +95,33 @@ class TodayCard extends StatelessWidget {
       fontWeight: FontWeight.w600,
       color: white.withValues(alpha: 0.72),
     );
-    Widget stat(String v, String label) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          v,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: white,
-            letterSpacing: -0.4,
+    Widget stat(String v, String label) => Flexible(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OneLineText(
+            v,
+            alignment: Alignment.centerLeft,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: white,
+              letterSpacing: -0.4,
+            ),
           ),
-        ),
-        Text(label, style: small),
-      ],
+          OneLineText(label, style: small, alignment: Alignment.centerLeft),
+        ],
+      ),
     );
-    final vs = vsLastWeekMs;
-    final vsText = vs.abs() < 60000
+    final difference = vsLastWeekMs;
+    final vsText = difference.abs() < 60000
         ? '±0분'
-        : '${vs > 0 ? '+' : '−'}${formatHmCoarse(vs.abs())}';
+        : '${difference > 0 ? '+' : '−'}${formatHmCoarse(difference.abs())}';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
       decoration: BoxDecoration(
-        color: c.primary,
+        color: colors.primary,
         borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
@@ -133,30 +136,39 @@ class TodayCard extends StatelessWidget {
                   children: [
                     Text(
                       '오늘의 집중',
-                      style: small.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                      style: small.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: loading ? '—' : formatHmCoarse(todayMs),
-                            style: const TextStyle(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -1.5,
-                              color: white,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text.rich(
+                        maxLines: 1,
+                        softWrap: false,
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: loading ? '—' : formatHmCoarse(todayMs),
+                              style: const TextStyle(
+                                fontSize: 44,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1.5,
+                                color: white,
+                              ),
                             ),
-                          ),
-                          TextSpan(
-                            text: '  / ${formatHmCoarse(goalMs)}',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: white.withValues(alpha: 0.55),
+                            TextSpan(
+                              text: '  / ${formatHmCoarse(goalMs)}',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: white.withValues(alpha: 0.55),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -171,7 +183,7 @@ class TodayCard extends StatelessWidget {
                     painter: RingPainter(
                       progress: progress,
                       track: white.withValues(alpha: 0.18),
-                      color: c.secondary,
+                      color: colors.secondary,
                       strokeWidth: 6,
                       radius: 25,
                     ),
@@ -216,13 +228,17 @@ class DashedLine extends CustomPainter {
   DashedLine({required this.color});
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()
+    final dashPaint = Paint()
       ..color = color
       ..strokeWidth = size.height;
-    var x = 0.0;
-    while (x < size.width) {
-      canvas.drawLine(Offset(x, 0), Offset(math.min(x + 4, size.width), 0), p);
-      x += 7;
+    var dashStart = 0.0;
+    while (dashStart < size.width) {
+      canvas.drawLine(
+        Offset(dashStart, 0),
+        Offset(math.min(dashStart + 4, size.width), 0),
+        dashPaint,
+      );
+      dashStart += 7;
     }
   }
 
@@ -248,8 +264,8 @@ class RecentSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = featured ? Colors.white : c.text;
+    final colors = context.colors;
+    final fg = featured ? Colors.white : colors.text;
     final sub = subjectOf(session);
     final objective = session.contract?.objective.trim() ?? '';
     return Tap(
@@ -258,7 +274,7 @@ class RecentSessionCard extends StatelessWidget {
         height: 176,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: featured ? c.ink : c.surface,
+          color: featured ? colors.ink : colors.surface,
           borderRadius: BorderRadius.circular(kSharp),
         ),
         child: Column(
@@ -266,9 +282,9 @@ class RecentSessionCard extends StatelessWidget {
           children: [
             DiamondIcon(
               Icons.checklist_rounded,
-              fill: featured ? Colors.white : c.primary,
-              tile: featured ? c.secondary : Colors.white,
-              iconColor: c.ink,
+              fill: featured ? Colors.white : colors.primary,
+              tile: featured ? colors.secondary : Colors.white,
+              iconColor: colors.ink,
               size: 44,
             ),
             const Spacer(),
@@ -276,6 +292,9 @@ class RecentSessionCard extends StatelessWidget {
               sub,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -287,25 +306,31 @@ class RecentSessionCard extends StatelessWidget {
               objective.isEmpty ? dayLabel : '$objective · $dayLabel',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: fg.withValues(alpha: 0.6),
               ),
             ),
-            const SizedBox(height: 10),
+            const Flexible(child: SizedBox(height: 10)),
             CustomPaint(
               size: const Size(double.infinity, 1.5),
               painter: DashedLine(
-                color: featured ? Colors.white.withValues(alpha: 0.2) : c.border,
+                color: featured
+                    ? Colors.white.withValues(alpha: 0.2)
+                    : colors.border,
               ),
             ),
-            const SizedBox(height: 8),
+            const Flexible(child: SizedBox(height: 8)),
             Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: OneLineText(
                     formatMs(session.durationMs),
+                    alignment: Alignment.centerLeft,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -319,13 +344,13 @@ class RecentSessionCard extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: featured ? c.secondary : c.bg,
+                      color: featured ? colors.secondary : colors.bg,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.play_arrow_rounded,
                       size: 20,
-                      color: featured ? c.onSecondary : c.text,
+                      color: featured ? colors.onSecondary : colors.text,
                     ),
                   ),
                 ),
@@ -352,7 +377,7 @@ class GhostStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final race = ghostRace(sessions, GhostPeriod.day);
     final String line;
     if (loading) {
@@ -371,14 +396,14 @@ class GhostStrip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: c.tint,
+          color: colors.tint,
           borderRadius: BorderRadius.circular(kSharp),
         ),
         child: Row(
           children: [
             DiamondIcon(
               Icons.directions_run_rounded,
-              fill: c.primary,
+              fill: colors.primary,
               iconColor: Colors.white,
             ),
             const SizedBox(width: 12),
@@ -391,7 +416,7 @@ class GhostStrip extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: c.ink,
+                      color: colors.ink,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -400,13 +425,13 @@ class GhostStrip extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: c.ink.withValues(alpha: 0.65),
+                      color: colors.ink.withValues(alpha: 0.65),
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_rounded, color: c.ink),
+            Icon(Icons.arrow_forward_rounded, color: colors.ink),
           ],
         ),
       ),
@@ -429,14 +454,14 @@ class WeekFlowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final weekTotal = thisWeek.take(todayIndex + 1).fold(0, (a, b) => a + b);
     final lastSame = lastWeek.take(todayIndex + 1).fold(0, (a, b) => a + b);
     final diff = weekTotal - lastSame;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
-        border: Border.all(color: c.border, width: 1.5),
+        border: Border.all(color: colors.border, width: 1.5),
         borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Column(
@@ -454,7 +479,7 @@ class WeekFlowCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: c.text,
+                        color: colors.text,
                         letterSpacing: -0.4,
                       ),
                     ),
@@ -464,15 +489,15 @@ class WeekFlowCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: c.textFaint,
+                        color: colors.textFaint,
                       ),
                     ),
                   ],
                 ),
               ),
-              _legend(c.primary, '이번 주', c.text),
+              _legend(colors.primary, '이번 주', colors.text),
               const SizedBox(width: 10),
-              _legend(c.textFaint, '지난주', c.textFaint),
+              _legend(colors.textFaint, '지난주', colors.textFaint),
             ],
           ),
           const SizedBox(height: 12),
@@ -483,50 +508,64 @@ class WeekFlowCard extends StatelessWidget {
                 thisWeek: thisWeek,
                 lastWeek: lastWeek,
                 todayIndex: todayIndex,
-                line: c.primary,
-                ghost: c.textFaint,
-                grid: c.border,
-                label: c.textFaint,
-                labelActive: c.text,
-                dotFill: c.bg,
-                today: c.secondary,
-                todayStroke: c.onSecondary,
+                line: colors.primary,
+                ghost: colors.textFaint,
+                grid: colors.border,
+                label: colors.textFaint,
+                labelActive: colors.text,
+                dotFill: colors.bg,
+                today: colors.secondary,
+                todayStroke: colors.onSecondary,
               ),
             ),
           ),
           const SizedBox(height: 8),
           CustomPaint(
             size: const Size(double.infinity, 1.5),
-            painter: DashedLine(color: c.border),
+            painter: DashedLine(color: colors.border),
           ),
           const SizedBox(height: 10),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '이번 주 ${formatHmCoarse(weekTotal)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: c.textFaint,
+              Flexible(
+                flex: 2,
+                child: OneLineText(
+                  '이번 주 ${formatHmCoarse(weekTotal)}',
+                  alignment: Alignment.centerLeft,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textFaint,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text.rich(
-                TextSpan(
-                  text: '지난주 같은 요일보다 ',
-                  children: [
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text.rich(
                     TextSpan(
-                      text: diff.abs() < 60000
-                          ? '비슷해요'
-                          : '${diff > 0 ? '+' : '−'}${formatHmCoarse(diff.abs())}',
-                      style: TextStyle(color: c.primary),
+                      text: '지난주 같은 요일보다 ',
+                      children: [
+                        TextSpan(
+                          text: diff.abs() < 60000
+                              ? '비슷해요'
+                              : '${diff > 0 ? '+' : '−'}${formatHmCoarse(diff.abs())}',
+                          style: TextStyle(color: colors.primary),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: c.text,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: colors.text,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -556,7 +595,14 @@ class WeekFlowCard extends StatelessWidget {
 class _WeekFlowPainter extends CustomPainter {
   final List<int> thisWeek, lastWeek;
   final int todayIndex;
-  final Color line, ghost, grid, label, labelActive, dotFill, today, todayStroke;
+  final Color line,
+      ghost,
+      grid,
+      label,
+      labelActive,
+      dotFill,
+      today,
+      todayStroke;
   _WeekFlowPainter({
     required this.thisWeek,
     required this.lastWeek,
@@ -575,40 +621,63 @@ class _WeekFlowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 28.0, bottom = 22.0, top = 6.0;
-    final w = size.width - left - 8;
-    final h = size.height - bottom - top;
+    // Space around the chart for the hour labels and weekdays.
+    const left = 28.0;
+    const bottom = 22.0;
+    const top = 6.0;
+    final chartWidth = size.width - left - 8;
+    final chartHeight = size.height - bottom - top;
     final maxMs = [...thisWeek, ...lastWeek].fold(0, math.max);
     // Round the scale up to whole hours (at least 1h).
-    final maxH = math.max(1, (maxMs / 3600000).ceil());
-    final step = maxH <= 2 ? 1 : (maxH / 2).ceil();
-    final topH = step * ((maxH + step - 1) ~/ step);
-    double x(int i) => left + w * i / 6;
-    double y(int ms) => top + h * (1 - ms / (topH * 3600000));
+    final maxHours = math.max(1, (maxMs / 3600000).ceil());
+    final step = maxHours <= 2 ? 1 : (maxHours / 2).ceil();
+    final topHours = step * ((maxHours + step - 1) ~/ step);
+    double x(int i) => left + chartWidth * i / 6;
+    double y(int ms) => top + chartHeight * (1 - ms / (topHours * 3600000));
 
     final gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
-    for (var g = 0; g <= topH; g += step) {
-      final gy = y(g * 3600000);
-      canvas.drawLine(Offset(left, gy), Offset(size.width - 8, gy), gridPaint);
-      _text(canvas, '${g}h', Offset(0, gy - 7), label, 10, FontWeight.w700);
+    for (var hours = 0; hours <= topHours; hours += step) {
+      final lineY = y(hours * 3600000);
+      canvas.drawLine(
+        Offset(left, lineY),
+        Offset(size.width - 8, lineY),
+        gridPaint,
+      );
+      _text(
+        canvas,
+        '${hours}chartHeight',
+        Offset(0, lineY - 7),
+        label,
+        10,
+        FontWeight.w700,
+      );
     }
 
     // Last week: dashed.
-    final gp = Paint()
+    final dashPaint = Paint()
       ..color = ghost.withValues(alpha: 0.6)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     for (var i = 0; i < 6; i++) {
-      _dashed(canvas, Offset(x(i), y(lastWeek[i])), Offset(x(i + 1), y(lastWeek[i + 1])), gp);
+      _dashed(
+        canvas,
+        Offset(x(i), y(lastWeek[i])),
+        Offset(x(i + 1), y(lastWeek[i + 1])),
+        dashPaint,
+      );
     }
 
     // This week: solid up to today.
     final path = Path();
     for (var i = 0; i <= todayIndex; i++) {
-      final p = Offset(x(i), y(thisWeek[i]));
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+      final point = Offset(x(i), y(thisWeek[i]));
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
     }
     canvas.drawPath(
       path,
@@ -619,11 +688,15 @@ class _WeekFlowPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.miter,
     );
     for (var i = 0; i <= todayIndex; i++) {
-      final p = Offset(x(i), y(thisWeek[i]));
+      final point = Offset(x(i), y(thisWeek[i]));
       final isToday = i == todayIndex;
-      canvas.drawCircle(p, isToday ? 5.5 : 4.5, Paint()..color = isToday ? today : dotFill);
       canvas.drawCircle(
-        p,
+        point,
+        isToday ? 5.5 : 4.5,
+        Paint()..color = isToday ? today : dotFill,
+      );
+      canvas.drawCircle(
+        point,
         isToday ? 5.5 : 4.5,
         Paint()
           ..color = isToday ? todayStroke : line
@@ -645,22 +718,39 @@ class _WeekFlowPainter extends CustomPainter {
     }
   }
 
-  void _dashed(Canvas canvas, Offset a, Offset b, Paint p) {
-    final d = (b - a).distance;
-    final dir = (b - a) / d;
-    var t = 0.0;
-    while (t < d) {
-      canvas.drawLine(a + dir * t, a + dir * math.min(t + 5, d), p);
-      t += 10;
+  /// Draws a dashed line from [from] to [to].
+  void _dashed(Canvas canvas, Offset from, Offset to, Paint paint) {
+    final length = (to - from).distance;
+    final direction = (to - from) / length; // a step of length 1
+    var dashStart = 0.0;
+    while (dashStart < length) {
+      final dashEnd = math.min(dashStart + 5, length);
+      canvas.drawLine(
+        from + direction * dashStart,
+        from + direction * dashEnd,
+        paint,
+      );
+      dashStart += 10;
     }
   }
 
-  void _text(Canvas canvas, String s, Offset at, Color color, double size, FontWeight weight, {bool center = false}) {
-    final tp = TextPainter(
-      text: TextSpan(text: s, style: TextStyle(color: color, fontSize: size, fontWeight: weight)),
+  void _text(
+    Canvas canvas,
+    String text,
+    Offset at,
+    Color color,
+    double size,
+    FontWeight weight, {
+    bool center = false,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(color: color, fontSize: size, fontWeight: weight),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, center ? at - Offset(tp.width / 2, 0) : at);
+    painter.paint(canvas, center ? at - Offset(painter.width / 2, 0) : at);
   }
 
   @override

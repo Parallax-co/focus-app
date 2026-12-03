@@ -8,6 +8,7 @@ import 'screens/friends_screen.dart';
 import 'screens/ghost_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/replay_screen.dart';
@@ -35,7 +36,7 @@ GoRouter buildRouter(String initialLocation) {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (_, __) => const HomeScreen(),
+                builder: (_, _) => const HomeScreen(),
                 routes: [
                   GoRoute(
                     path: 'summary',
@@ -52,7 +53,7 @@ GoRouter buildRouter(String initialLocation) {
             routes: [
               GoRoute(
                 path: '/history',
-                builder: (_, __) => const HistoryScreen(),
+                builder: (_, _) => const HistoryScreen(),
               ),
             ],
           ),
@@ -60,7 +61,7 @@ GoRouter buildRouter(String initialLocation) {
             routes: [
               GoRoute(
                 path: '/friends',
-                builder: (_, __) => const FriendsScreen(),
+                builder: (_, _) => const FriendsScreen(),
                 routes: [
                   GoRoute(
                     path: 'profile/:uid',
@@ -75,14 +76,14 @@ GoRouter buildRouter(String initialLocation) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/stats', builder: (_, __) => const StatsScreen()),
+              GoRoute(path: '/stats', builder: (_, _) => const StatsScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/profile',
-                builder: (_, __) => const ProfileScreen(),
+                builder: (_, _) => const ProfileScreen(),
               ),
             ],
           ),
@@ -100,6 +101,11 @@ GoRouter buildRouter(String initialLocation) {
         parentNavigatorKey: rootNavigatorKey,
         pageBuilder: (_, s) =>
             fadeRisePage(s, StudyEndScreen(args: s.extra as StudyEndArgs)),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const OnboardingScreen(),
       ),
       GoRoute(
         path: '/camera',

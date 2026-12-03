@@ -88,7 +88,7 @@ class _DayScreenState extends State<DayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final day = _dayAt(_index);
     final key = day.millisecondsSinceEpoch;
     final daily = dailyTotals(_sessions);
@@ -97,7 +97,7 @@ class _DayScreenState extends State<DayScreen> {
     final total = daily[key] ?? 0;
 
     return Scaffold(
-      backgroundColor: c.bg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -108,7 +108,7 @@ class _DayScreenState extends State<DayScreen> {
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.arrow_back_rounded, color: c.text),
+                    icon: Icon(Icons.arrow_back_rounded, color: colors.text),
                   ),
                   Expanded(
                     child: Text(
@@ -117,7 +117,7 @@ class _DayScreenState extends State<DayScreen> {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: c.text,
+                        color: colors.text,
                       ),
                     ),
                   ),
@@ -132,12 +132,12 @@ class _DayScreenState extends State<DayScreen> {
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.6,
-                color: c.text,
+                color: colors.text,
               ),
             ),
             const SizedBox(height: 14),
             SizedBox(
-              height: 92,
+              height: 104,
               child: PageView.builder(
                 controller: _dial,
                 itemCount: _count,
@@ -148,8 +148,43 @@ class _DayScreenState extends State<DayScreen> {
                   }
                   setState(() => _index = i);
                 },
-                itemBuilder: (_, i) => Opacity(
-                  opacity: i > _todayIndex ? 0.35 : 1,
+                // Dial: each date sits on an arc. The further it is from the
+                // centre, the lower it drops, the more it tilts outward and
+                // the smaller and fainter it gets. Follows the drag live.
+                itemBuilder: (_, i) => AnimatedBuilder(
+                  animation: _dial,
+                  builder: (_, child) {
+                    final page =
+                        _dial.hasClients && _dial.position.haveDimensions
+                        ? (_dial.page ?? _index.toDouble())
+                        : _index.toDouble();
+                    final offsetFromCenter = (i - page).clamp(-3.0, 3.0);
+                    final distanceFromCenter = offsetFromCenter.abs();
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: Transform.translate(
+                        offset: Offset(
+                          0,
+                          2 + 2.5 * offsetFromCenter * offsetFromCenter,
+                        ),
+                        child: Transform.rotate(
+                          angle: offsetFromCenter * 0.06,
+                          child: Transform.scale(
+                            scale: 1 - 0.03 * distanceFromCenter,
+                            child: Opacity(
+                              opacity:
+                                  (1 - 0.1 * distanceFromCenter).clamp(
+                                    0.0,
+                                    1.0,
+                                  ) *
+                                  (i > _todayIndex ? 0.35 : 1),
+                              child: child,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                   child: _DialDay(
                     day: _dayAt(i),
                     selected: i == _index,
@@ -170,7 +205,7 @@ class _DayScreenState extends State<DayScreen> {
                     Container(
                       padding: const EdgeInsets.all(28),
                       decoration: BoxDecoration(
-                        color: c.surface,
+                        color: colors.surface,
                         borderRadius: BorderRadius.circular(kSharp),
                       ),
                       child: Text(
@@ -179,7 +214,7 @@ class _DayScreenState extends State<DayScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: c.textFaint,
+                          color: colors.textFaint,
                         ),
                       ),
                     )
@@ -190,7 +225,7 @@ class _DayScreenState extends State<DayScreen> {
                           padding: const EdgeInsets.fromLTRB(64, 14, 0, 14),
                           child: CustomPaint(
                             size: const Size(double.infinity, 2),
-                            painter: DashedLine(color: c.surfaceAlt),
+                            painter: DashedLine(color: colors.surfaceAlt),
                           ),
                         ),
                       _SessionBlock(
@@ -233,50 +268,55 @@ class _DialDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = selected ? c.onSecondary : c.text;
+    final colors = context.colors;
+    final foreground = selected ? colors.onSecondary : colors.text;
     return Tap(
       onTap: onTap,
-      child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          width: selected ? 62 : 54,
-          height: selected ? 88 : 74,
-          decoration: BoxDecoration(
-            color: selected ? c.secondary : c.surface,
-            borderRadius: BorderRadius.circular(kSharp),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '${day.day}',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: fg,
+      child: SizedBox(
+        height: 88,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            width: selected ? 62 : 54,
+            height: selected ? 88 : 74,
+            decoration: BoxDecoration(
+              color: selected ? colors.secondary : colors.surface,
+              borderRadius: BorderRadius.circular(kSharp),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${day.day}',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: foreground,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _wd[day.weekday - 1],
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? fg : c.textFaint,
+                const SizedBox(height: 2),
+                Text(
+                  _wd[day.weekday - 1],
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? foreground : colors.textFaint,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: studied && !selected ? c.primary : Colors.transparent,
-                  shape: BoxShape.circle,
+                const SizedBox(height: 4),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: studied && !selected
+                        ? colors.primary
+                        : Colors.transparent,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -290,13 +330,13 @@ class _DaySummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final goal = dailyGoalMs.value;
     final met = total >= goal;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: c.ink,
+        color: colors.ink,
         borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Row(
@@ -335,7 +375,7 @@ class _DaySummary extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: met ? c.secondary : Colors.white12,
+                  color: met ? colors.secondary : Colors.white12,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -343,7 +383,7 @@ class _DaySummary extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: met ? c.onSecondary : Colors.white,
+                    color: met ? colors.onSecondary : Colors.white,
                   ),
                 ),
               ),
@@ -377,13 +417,13 @@ class _SessionBlock extends StatelessWidget {
   });
 
   static String _hm(int ms) {
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    return '${d.hour}:${d.minute.toString().padLeft(2, '0')}';
+    final date = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final s = session;
     final contract = s.contract;
     final fulfil = contract?.fulfillment;
@@ -391,9 +431,9 @@ class _SessionBlock extends StatelessWidget {
 
     // Card colour rotates through the blue family; text follows.
     final (bg, fg, iconFill, iconColor) = switch (index % 3) {
-      0 => (c.primary, Colors.white, c.ink, c.secondary),
-      1 => (c.tintStrong, c.ink, c.ink, Colors.white),
-      _ => (c.ink, Colors.white, c.secondary, c.ink),
+      0 => (colors.primary, Colors.white, colors.ink, colors.secondary),
+      1 => (colors.tintStrong, colors.ink, colors.ink, Colors.white),
+      _ => (colors.ink, Colors.white, colors.secondary, colors.ink),
     };
 
     final tab = fulfil != null && fulfil >= 100
@@ -425,18 +465,18 @@ class _SessionBlock extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _time(_hm(s.startTime), c),
+                  _time(_hm(s.startTime), colors),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(left: 14),
                       child: VerticalDivider(
                         width: 2,
                         thickness: 2,
-                        color: c.surfaceAlt,
+                        color: colors.surfaceAlt,
                       ),
                     ),
                   ),
-                  _time(_hm(s.endTime), c),
+                  _time(_hm(s.endTime), colors),
                 ],
               ),
             ),
@@ -463,7 +503,7 @@ class _SessionBlock extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: index % 3 == 2 ? c.secondary : fg,
+                          color: index % 3 == 2 ? colors.secondary : fg,
                         ),
                       ),
                     ),
@@ -476,8 +516,8 @@ class _SessionBlock extends StatelessWidget {
                           height: 5,
                           child: LinearProgressIndicator(
                             value: (fulfil / 100).clamp(0.0, 1.0),
-                            backgroundColor: c.surfaceAlt,
-                            color: c.primary,
+                            backgroundColor: colors.surfaceAlt,
+                            color: colors.primary,
                           ),
                         ),
                       ),
@@ -487,7 +527,7 @@ class _SessionBlock extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: c.textFaint,
+                          color: colors.textFaint,
                         ),
                       ),
                     ],

@@ -71,7 +71,7 @@ dev_dependencies:
 flutter:
   assets:
     - assets/sound/
-    - assets/orbi/
+    - assets/onboarding/
 
   fonts:
     - family: Syne

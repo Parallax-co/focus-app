@@ -1,6 +1,7 @@
 import AVFoundation
 import Flutter
 import UIKit
+import Vision
 
 /// Turns same-sized JPEG frames into an H.264 MP4 lasting `durationUs`,
 /// spacing the frames evenly. Exposed on the "monotask/timelapse" channel.
@@ -8,6 +9,23 @@ enum TimelapseEncoder {
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "monotask/timelapse", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
+      if call.method == "extractFrames" {
+        guard let args = call.arguments as? [String: Any],
+              let video = args["video"] as? String,
+              let dir = args["dir"] as? String,
+              let offsets = args["offsetsMs"] as? [NSNumber] else {
+          result(FlutterError(code: "bad_args", message: "extractFrames needs video, dir, offsetsMs", details: nil))
+          return
+        }
+        let maxSize = (args["maxSize"] as? NSNumber)?.intValue ?? 1280
+        let faces = (args["faces"] as? Bool) ?? false
+        DispatchQueue.global(qos: .utility).async {
+          let frames = TimelapseFrames.extract(
+            video: video, dir: dir, offsetsMs: offsets.map { $0.intValue }, maxSize: maxSize, faces: faces)
+          DispatchQueue.main.async { result(frames) }
+        }
+        return
+      }
       guard call.method == "encode",
             let args = call.arguments as? [String: Any],
             let frames = args["frames"] as? [String], !frames.isEmpty,
@@ -87,5 +105,58 @@ enum TimelapseEncoder {
     writer.finishWriting { done.signal() }
     done.wait()
     if writer.status != .completed { throw writer.error ?? EncodeError("write failed") }
+  }
+}
+
+
+/// Pulls still frames out of a recorded segment for the timelapse, and
+/// (optionally) finds faces in each one with Apple's Vision framework so the
+/// face mask can cover them. Called on the "monotask/timelapse" channel as
+/// "extractFrames".
+enum TimelapseFrames {
+  /// Returns one entry per offset, in order: ["path": String?, "faces": [[x, y, w, h]]]
+  /// with face boxes in the saved JPEG's pixels (top-left origin).
+  static func extract(video: String, dir: String, offsetsMs: [Int], maxSize: Int, faces: Bool) -> [[String: Any]] {
+    let asset = AVURLAsset(url: URL(fileURLWithPath: video))
+    let gen = AVAssetImageGenerator(asset: asset)
+    gen.appliesPreferredTrackTransform = true
+    gen.maximumSize = CGSize(width: maxSize, height: maxSize)
+    gen.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 10)
+    gen.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
+    let durationMs = max(0, Int(CMTimeGetSeconds(asset.duration) * 1000) - 50)
+    let stamp = Int(Date().timeIntervalSince1970 * 1000)
+
+    var out: [[String: Any]] = []
+    for (i, off) in offsetsMs.enumerated() {
+      autoreleasepool {
+        var entry: [String: Any] = [:]
+        let t = CMTime(value: Int64(min(max(0, off), durationMs)), timescale: 1000)
+        if let cg = try? gen.copyCGImage(at: t, actualTime: nil),
+           let jpg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.85) {
+          let path = (dir as NSString).appendingPathComponent("raw_\(stamp)_\(i).jpg")
+          if (try? jpg.write(to: URL(fileURLWithPath: path))) != nil {
+            entry["path"] = path
+            if faces { entry["faces"] = findFaces(cg) }
+          }
+        }
+        out.append(entry)
+      }
+    }
+    return out
+  }
+
+  private static func findFaces(_ image: CGImage) -> [[Double]] {
+    let request = VNDetectFaceRectanglesRequest()
+    let handler = VNImageRequestHandler(cgImage: image, options: [:])
+    do {
+      try handler.perform([request])
+    } catch {
+      return []
+    }
+    let w = Double(image.width), h = Double(image.height)
+    return (request.results ?? []).map { face in
+      let b = face.boundingBox  // normalized, bottom-left origin
+      return [b.minX * w, (1 - b.maxY) * h, b.width * w, b.height * h]
+    }
   }
 }

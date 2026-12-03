@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch screen: brand blue with the Orbit wordmark, matching the first
+<!-- Launch screen: brand blue with the app icon's "O", matching the first
      frame of the Flutter splash (lib/widgets/splash_overlay.dart). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_navy" />
     <item>
         <bitmap
             android:gravity="center"
-            android:src="@drawable/splash_wordmark" />
+            android:src="@drawable/splash_o" />
     </item>
 </layer-list>

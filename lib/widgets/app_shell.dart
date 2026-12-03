@@ -10,6 +10,25 @@ import 'common.dart';
 /// Screens inside the shell can hide the tab bar (summary does while loading).
 final hideTabBar = ValueNotifier<bool>(false);
 
+/// One tab in the bottom bar.
+class _TabInfo {
+  final String label;
+
+  /// The icon when this tab is selected.
+  final IconData activeIcon;
+  final IconData icon;
+
+  /// Which screen stack (branch) in the router this tab opens.
+  final int branchIndex;
+
+  const _TabInfo({
+    required this.label,
+    required this.activeIcon,
+    required this.icon,
+    required this.branchIndex,
+  });
+}
+
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell shell;
   const AppShell({super.key, required this.shell});
@@ -17,11 +36,31 @@ class AppShell extends StatelessWidget {
   // 프로필 isn't a tab any more: it opens from the avatar on home. Its branch
   // (index 4) still exists so the profile keeps its own navigation stack.
   static const _tabs = [
-    ('홈', Icons.home_rounded, Icons.home_outlined, 0),
-    ('기록', Icons.history_rounded, Icons.history_rounded, 1),
+    _TabInfo(
+      label: '홈',
+      activeIcon: Icons.home_rounded,
+      icon: Icons.home_outlined,
+      branchIndex: 0,
+    ),
+    _TabInfo(
+      label: '기록',
+      activeIcon: Icons.history_rounded,
+      icon: Icons.history_rounded,
+      branchIndex: 1,
+    ),
     null, // centre ▶: start a focus session
-    ('친구', Icons.group_rounded, Icons.group_outlined, 2),
-    ('통계', Icons.bar_chart_rounded, Icons.bar_chart_rounded, 3),
+    _TabInfo(
+      label: '친구',
+      activeIcon: Icons.group_rounded,
+      icon: Icons.group_outlined,
+      branchIndex: 2,
+    ),
+    _TabInfo(
+      label: '통계',
+      activeIcon: Icons.bar_chart_rounded,
+      icon: Icons.bar_chart_rounded,
+      branchIndex: 3,
+    ),
   ];
 
   @override
@@ -47,9 +86,9 @@ class AppShell extends StatelessWidget {
               height: 60,
               child: Row(
                 children: [
-                  for (final t in _tabs)
+                  for (final tab in _tabs)
                     Expanded(
-                      child: t == null
+                      child: tab == null
                           ? Center(
                               child: Tap(
                                 onTap: () => startFocusFlow(context),
@@ -69,12 +108,17 @@ class AppShell extends StatelessWidget {
                               ),
                             )
                           : _TabItem(
-                              label: t.$1,
-                              icon: shell.currentIndex == t.$4 ? t.$2 : t.$3,
-                              active: shell.currentIndex == t.$4,
+                              label: tab.label,
+                              icon: shell.currentIndex == tab.branchIndex
+                                  ? tab.activeIcon
+                                  : tab.icon,
+                              active: shell.currentIndex == tab.branchIndex,
+                              // Tapping the tab you're already on goes back
+                              // to that tab's first screen.
                               onTap: () => shell.goBranch(
-                                t.$4,
-                                initialLocation: t.$4 == shell.currentIndex,
+                                tab.branchIndex,
+                                initialLocation:
+                                    tab.branchIndex == shell.currentIndex,
                               ),
                             ),
                     ),
@@ -103,21 +147,21 @@ class _TabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final c = active ? colors.text : colors.textFaint;
+    final labelColor = active ? colors.text : colors.textFaint;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 25, color: c),
+          Icon(icon, size: 25, color: labelColor),
           const SizedBox(height: 3),
           Text(
             label,
             style: TextStyle(
               fontSize: 11,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-              color: c,
+              color: labelColor,
             ),
           ),
         ],
@@ -164,11 +208,11 @@ class _TabFadeState extends State<_TabFade>
     animation: _c,
     child: widget.child,
     builder: (_, child) {
-      final t = Curves.easeOutCubic.transform(_c.value);
+      final progress = Curves.easeOutCubic.transform(_c.value);
       return Opacity(
-        opacity: 0.35 + 0.65 * t,
+        opacity: 0.35 + 0.65 * progress,
         child: Transform.translate(
-          offset: Offset(0, 10 * (1 - t)),
+          offset: Offset(0, 10 * (1 - progress)),
           child: child,
         ),
       );

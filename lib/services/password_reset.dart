@@ -12,11 +12,13 @@ Future<void> requestPasswordReset(String email) async {
     body: jsonEncode({'email': email}),
   );
   if (res.statusCode < 200 || res.statusCode >= 300) {
-    String? msg;
+    String? errorMessage;
     try {
-      final d = jsonDecode(utf8.decode(res.bodyBytes));
-      if (d is Map && d['error'] is String) msg = d['error'] as String;
+      final body = jsonDecode(utf8.decode(res.bodyBytes));
+      if (body is Map && body['error'] is String) {
+        errorMessage = body['error'] as String;
+      }
     } catch (_) {}
-    throw Exception(msg ?? '비밀번호 재설정 이메일을 보내지 못했습니다.');
+    throw Exception(errorMessage ?? '비밀번호 재설정 이메일을 보내지 못했습니다.');
   }
 }

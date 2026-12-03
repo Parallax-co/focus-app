@@ -1,12 +1,11 @@
-// Detailed study stats. Tapping the navy summary card on the 기록 screen
-// expands the card itself into a near-full-screen navy modal (a container
-// transform); closing shrinks it back into the card.
+// Detailed study stats. Tapping the blue summary card on the 기록 screen
+// grows the card itself into a near-full-screen blue panel (this kind of
+// animation is called a "container transform"). Closing shrinks it back.
 import 'package:flutter/material.dart';
-
-import '../theme/themes.dart';
 
 import '../services/stats.dart';
 import '../services/storage.dart';
+import '../theme/themes.dart';
 import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
@@ -14,96 +13,78 @@ import '../widgets/motion.dart';
 
 const _openCurve = Curves.easeInOutCubic;
 
+const _dayLabels = ['월', '화', '수', '목', '금', '토', '일'];
+
+// ─── Summary (used by the card and the top of the open panel) ────────────
+
 /// The summary numbers (total, sessions, study days, average). Shared by the
-/// card and the top of the expanded modal so the expansion reads as one piece.
+/// card and the top of the expanded panel so the expansion reads as one piece.
 class _SummaryHeader extends StatelessWidget {
   final List<Session> sessions;
+
+  /// Shown at the top right, e.g. "자세히 >" on the card.
   final Widget? trailing;
   const _SummaryHeader({required this.sessions, this.trailing});
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final on = context.colors.onPrimary;
-    final totalMs = sessions.fold<int>(0, (a, s) => a + s.durationMs);
-    final studyDays = sessions
-        .map((s) => startOfDay(s.startTime))
-        .toSet()
-        .length;
-    final avgMs = sessions.isEmpty
-        ? 0
-        : (totalMs ~/ sessions.length) ~/ 60000 * 60000;
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
 
-    Widget stat(String label, String value) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: rs(11),
-              color: on.withValues(alpha: 0.65),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: rs(3)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: rs(16),
-                fontWeight: FontWeight.w800,
-                color: on,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    var totalMs = 0;
+    final studyDays = <int>{}; // a Set, so each day is only counted once
+    for (final session in sessions) {
+      totalMs += session.durationMs;
+      studyDays.add(startOfDay(session.startTime));
+    }
+
+    var averageText = '—';
+    if (sessions.isNotEmpty) {
+      final averageMs = totalMs ~/ sessions.length;
+      averageText = formatMs(_roundDownToMinute(averageMs));
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: rs(20),
+          height: scaled(20),
           child: Row(
             children: [
               Text(
                 '총 집중 시간',
                 style: TextStyle(
-                  fontSize: rs(12),
-                  color: on.withValues(alpha: 0.7),
+                  fontSize: scaled(12),
+                  color: onPrimary.withValues(alpha: 0.7),
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const Spacer(),
-              if (trailing != null) trailing!,
+              // "?" means: only add it when it isn't null.
+              ?trailing,
             ],
           ),
         ),
-        SizedBox(height: rs(4)),
+        SizedBox(height: scaled(4)),
         CountUp(
           value: totalMs,
-          format: (v) => formatMs(v.round() ~/ 60000 * 60000),
+          format: (value) => formatMs(_roundDownToMinute(value.round())),
           style: TextStyle(
-            fontSize: rs(30).clamp(0, 36),
+            fontSize: scaled(30).clamp(0, 36),
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
-            color: on,
+            color: onPrimary,
           ),
         ),
-        SizedBox(height: rs(16)),
-        Container(height: 1, color: on.withValues(alpha: 0.15)),
-        SizedBox(height: rs(14)),
+        SizedBox(height: scaled(16)),
+        Container(height: 1, color: onPrimary.withValues(alpha: 0.15)),
+        SizedBox(height: scaled(14)),
         Row(
           children: [
-            stat('세션', '${sessions.length}회'),
-            stat('공부한 날', '$studyDays일'),
-            stat('평균', sessions.isEmpty ? '—' : formatMs(avgMs)),
+            _SummaryStat(label: '세션', value: '${sessions.length}회'),
+            _SummaryStat(label: '공부한 날', value: '${studyDays.length}일'),
+            _SummaryStat(label: '평균', value: averageText),
           ],
         ),
       ],
@@ -111,7 +92,54 @@ class _SummaryHeader extends StatelessWidget {
   }
 }
 
-/// The navy card on the 기록 list. Tap to expand it into the stats modal.
+/// Drops the seconds, so 25m 40s becomes 25m.
+int _roundDownToMinute(int ms) => ms ~/ 60000 * 60000;
+
+/// One small "label over number" column in the summary.
+class _SummaryStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _SummaryStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: scaled(11),
+              color: onPrimary.withValues(alpha: 0.65),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: scaled(3)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: scaled(16),
+                fontWeight: FontWeight.w800,
+                color: onPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── The card on the 기록 list ───────────────────────────────────────────
+
+/// The blue card on the 기록 list. Tap it to grow it into the stats panel.
 class HistorySummaryCard extends StatefulWidget {
   final List<Session> sessions;
   const HistorySummaryCard({super.key, required this.sessions});
@@ -121,34 +149,44 @@ class HistorySummaryCard extends StatefulWidget {
 }
 
 class _HistorySummaryCardState extends State<HistorySummaryCard> {
-  final _key = GlobalKey();
-  bool _open = false; // hide the card while its expanded copy is on screen
+  /// Lets us find where the card is on screen, so the panel grows from there.
+  final _cardKey = GlobalKey();
 
-  Future<void> _expand() async {
-    final box = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final rect = box.localToGlobal(Offset.zero) & box.size;
-    setState(() => _open = true);
-    await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push(_ExpandRoute(from: rect, sessions: widget.sessions));
-    if (mounted) setState(() => _open = false);
+  /// True while the panel is open. The card hides itself then, so it
+  /// looks like the card itself turned into the panel.
+  bool _isOpen = false;
+
+  Future<void> _open() async {
+    final cardBox = _cardKey.currentContext?.findRenderObject() as RenderBox?;
+    if (cardBox == null) return;
+    final cardRect = cardBox.localToGlobal(Offset.zero) & cardBox.size;
+
+    setState(() => _isOpen = true);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    await navigator.push(
+      _ExpandRoute(from: cardRect, sessions: widget.sessions),
+    );
+    if (mounted) setState(() => _isOpen = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
-    final on = colors.onPrimary;
+    final faded = colors.onPrimary.withValues(alpha: 0.7);
     return Opacity(
-      key: _key,
-      opacity: _open ? 0 : 1,
+      key: _cardKey,
+      opacity: _isOpen ? 0 : 1,
       child: Tap(
         activeOpacity: 0.85,
-        onTap: _expand,
+        onTap: _open,
         child: Container(
-          padding: EdgeInsets.fromLTRB(rs(20), rs(20), rs(20), rs(18)),
+          padding: EdgeInsets.fromLTRB(
+            scaled(20),
+            scaled(20),
+            scaled(20),
+            scaled(18),
+          ),
           decoration: BoxDecoration(
             color: colors.primary,
             borderRadius: BorderRadius.circular(kSharp),
@@ -167,16 +205,12 @@ class _HistorySummaryCardState extends State<HistorySummaryCard> {
                 Text(
                   '자세히',
                   style: TextStyle(
-                    fontSize: rs(12),
-                    color: on.withValues(alpha: 0.7),
+                    fontSize: scaled(12),
+                    color: faded,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                AppIcon(
-                  'chevron-forward',
-                  size: rs(16),
-                  color: on.withValues(alpha: 0.7),
-                ),
+                AppIcon('chevron-forward', size: scaled(16), color: faded),
               ],
             ),
           ),
@@ -186,6 +220,10 @@ class _HistorySummaryCardState extends State<HistorySummaryCard> {
   }
 }
 
+// ─── The open panel ──────────────────────────────────────────────────────
+
+/// A see-through page route, so the screen behind stays visible while the
+/// panel grows.
 class _ExpandRoute extends PageRoute<void> {
   final Rect from;
   final List<Session> sessions;
@@ -211,12 +249,17 @@ class _ExpandRoute extends PageRoute<void> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => _ExpandedStats(from: from, sessions: sessions, animation: animation);
+  ) {
+    return _ExpandedStats(from: from, sessions: sessions, animation: animation);
+  }
 }
 
 class _ExpandedStats extends StatelessWidget {
+  /// Where the card was, so the panel can grow out of it.
   final Rect from;
   final List<Session> sessions;
+
+  /// Goes from 0 (closed) to 1 (fully open).
   final Animation<double> animation;
   const _ExpandedStats({
     required this.from,
@@ -226,76 +269,85 @@ class _ExpandedStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
-    final mq = MediaQuery.of(context);
-    final to = Rect.fromLTRB(
-      rs(12),
-      mq.padding.top + rs(10),
-      mq.size.width - rs(12),
-      mq.size.height - mq.padding.bottom - rs(12),
+    final onPrimary = colors.onPrimary;
+    final screen = MediaQuery.of(context);
+
+    // Where the panel ends up: almost the whole screen.
+    final openRect = Rect.fromLTRB(
+      scaled(12),
+      screen.padding.top + scaled(10),
+      screen.size.width - scaled(12),
+      screen.size.height - screen.padding.bottom - scaled(12),
     );
-    final st = _Stats.from(sessions);
-    final on = colors.onPrimary;
+    final stats = _Stats.from(sessions);
 
     return AnimatedBuilder(
       animation: animation,
       builder: (context, _) {
-        final t = _openCurve.transform(animation.value);
-        final rect = Rect.lerp(from, to, t)!;
-        final radius = kSharp;
-        // Details appear once the card has mostly grown, and leave first on close.
-        final detailT = const Interval(
+        final openProgress = _openCurve.transform(animation.value);
+        final panelRect = Rect.lerp(from, openRect, openProgress)!;
+
+        // The details fade in once the panel has mostly grown,
+        // and fade out first when it closes.
+        final detailsProgress = const Interval(
           0.45,
           1,
           curve: Curves.easeOut,
         ).transform(animation.value);
+
         return Stack(
           children: [
             Positioned.fromRect(
-              rect: rect,
+              rect: panelRect,
               child: Container(
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: colors.primary,
-                  borderRadius: BorderRadius.circular(radius),
+                  borderRadius: BorderRadius.circular(kSharp),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25 * t),
+                      color: Colors.black.withValues(
+                        alpha: 0.25 * openProgress,
+                      ),
                       blurRadius: 30,
                       offset: const Offset(0, 12),
                     ),
                   ],
                 ),
                 // Lay the content out at the final size and reveal it as the
-                // card grows, so nothing reflows mid-animation.
+                // panel grows, so nothing jumps around mid-animation.
                 child: OverflowBox(
                   alignment: Alignment.topLeft,
-                  minWidth: to.width,
-                  maxWidth: to.width,
-                  minHeight: to.height,
-                  maxHeight: to.height,
+                  minWidth: openRect.width,
+                  maxWidth: openRect.width,
+                  minHeight: openRect.height,
+                  maxHeight: openRect.height,
                   child: Material(
                     type: MaterialType.transparency,
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(
-                        rs(20),
-                        rs(20),
-                        rs(20),
-                        rs(28),
+                        scaled(20),
+                        scaled(20),
+                        scaled(20),
+                        scaled(28),
                       ),
-                      physics: t < 1
+                      // No scrolling until the panel is fully open.
+                      physics: openProgress < 1
                           ? const NeverScrollableScrollPhysics()
                           : null,
                       children: [
-                        KeepAliveItem(child: _SummaryHeader(sessions: sessions)),
-                        SizedBox(height: rs(22)),
+                        KeepAliveItem(
+                          child: _SummaryHeader(sessions: sessions),
+                        ),
+                        SizedBox(height: scaled(22)),
                         KeepAliveItem(
                           child: Opacity(
-                            opacity: detailT,
+                            opacity: detailsProgress,
                             child: Transform.translate(
-                              offset: Offset(0, 20 * (1 - detailT)),
-                              child: _Details(st: st),
+                              offset: Offset(0, 20 * (1 - detailsProgress)),
+                              child: _Details(stats: stats),
                             ),
                           ),
                         ),
@@ -305,23 +357,23 @@ class _ExpandedStats extends StatelessWidget {
                 ),
               ),
             ),
-            // Close button stays pinned to the modal's corner while content scrolls.
+            // The close button stays in the panel's corner while it scrolls.
             Positioned(
-              top: rect.top + rs(16),
-              left: rect.right - rs(16) - rs(32),
+              top: panelRect.top + scaled(16),
+              left: panelRect.right - scaled(16) - scaled(32),
               child: Opacity(
-                opacity: detailT,
+                opacity: detailsProgress,
                 child: Tap(
                   onTap: () => Navigator.of(context).pop(),
                   child: Container(
-                    width: rs(32),
-                    height: rs(32),
+                    width: scaled(32),
+                    height: scaled(32),
                     decoration: BoxDecoration(
-                      color: on.withValues(alpha: 0.18),
+                      color: onPrimary.withValues(alpha: 0.18),
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: AppIcon('close', size: rs(17), color: on),
+                    child: AppIcon('close', size: scaled(17), color: onPrimary),
                   ),
                 ),
               ),
@@ -333,165 +385,103 @@ class _ExpandedStats extends StatelessWidget {
   }
 }
 
-/// Everything below the summary, styled light-on-navy.
+/// Everything below the summary, in light colours on blue.
 class _Details extends StatelessWidget {
-  final _Stats st;
-  const _Details({required this.st});
+  final _Stats stats;
+  const _Details({required this.stats});
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final on = context.colors.onPrimary;
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
 
-    Widget section(String title, Widget child, {String? trailing}) => Container(
-      margin: EdgeInsets.only(bottom: rs(12)),
-      padding: EdgeInsets.all(rs(16)),
-      decoration: BoxDecoration(
-        color: on.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(kSharp),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: rs(15),
-                  fontWeight: FontWeight.w800,
-                  color: on,
-                ),
-              ),
-              SizedBox(width: rs(12)),
-              if (trailing != null)
-                Expanded(
-                  child: Text(
-                    trailing,
-                    textAlign: TextAlign.right,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: rs(12),
-                      color: on.withValues(alpha: 0.6),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          SizedBox(height: rs(14)),
-          child,
-        ],
-      ),
-    );
+    final bestDay = stats.bestDay;
+    var bestDayText = '—';
+    if (bestDay != null) {
+      bestDayText = '${_shortDate(bestDay.date)} · ${formatMs(bestDay.ms)}';
+    }
 
-    Widget mini(String label, String value) => Expanded(
-      child: Container(
-        padding: EdgeInsets.all(rs(14)),
-        decoration: BoxDecoration(
-          color: on.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(kSharp),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: rs(12),
-                color: on.withValues(alpha: 0.6),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: rs(4)),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: rs(18),
-                fontWeight: FontWeight.w800,
-                color: on,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    var longestSessionText = '—';
+    if (stats.longestSessionMs > 0) {
+      longestSessionText = formatMs(stats.longestSessionMs);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        section(
-          '이번 주',
-          _WeekChart(days: st.week, todayIndex: st.todayIndex),
-          trailing: st.weekDeltaLabel,
+        _DetailSection(
+          title: '이번 주',
+          trailing: stats.weekChangeLabel,
+          child: _WeekChart(days: stats.week, todayIndex: stats.todayIndex),
         ),
         Row(
           children: [
-            mini('이번 주', formatMs(st.weekMs)),
-            SizedBox(width: rs(10)),
-            mini('이번 달', formatMs(st.monthMs)),
+            _MiniStat(label: '이번 주', value: formatMs(stats.weekMs)),
+            SizedBox(width: scaled(10)),
+            _MiniStat(label: '이번 달', value: formatMs(stats.monthMs)),
           ],
         ),
-        SizedBox(height: rs(12)),
-        section(
-          '최근 5주',
-          _Heatmap(cells: st.heat, max: st.heatMax),
+        SizedBox(height: scaled(12)),
+        _DetailSection(
+          title: '최근 5주',
           trailing: '밝을수록 많이 공부',
+          child: _Heatmap(
+            dailyMs: stats.heatmapDays,
+            busiestDayMs: stats.heatmapBusiestDayMs,
+          ),
         ),
-        section(
-          '과목별 시간',
-          st.subjects.isEmpty
+        _DetailSection(
+          title: '과목별 시간',
+          child: stats.subjects.isEmpty
               ? Text(
                   '아직 기록이 없어요',
                   style: TextStyle(
-                    fontSize: rs(13),
-                    color: on.withValues(alpha: 0.6),
+                    fontSize: scaled(13),
+                    color: onPrimary.withValues(alpha: 0.6),
                   ),
                 )
               : Column(
                   children: [
-                    for (final sub in st.subjects.take(6))
+                    // Only the 6 biggest subjects.
+                    for (final subject in stats.subjects.take(6))
                       _SubjectBar(
-                        name: sub.$1,
-                        ms: sub.$2,
-                        fraction: st.totalMs == 0 ? 0 : sub.$2 / st.totalMs,
+                        name: subject.name,
+                        ms: subject.ms,
+                        fraction: stats.totalMs == 0
+                            ? 0
+                            : subject.ms / stats.totalMs,
                       ),
                   ],
                 ),
         ),
-        section(
-          '나의 기록',
-          Column(
+        _DetailSection(
+          title: '나의 기록',
+          child: Column(
             children: [
               _RecordRow(
                 icon: 'flame',
                 label: '현재 연속 공부일',
-                value: '${st.currentStreak}일',
+                value: '${stats.currentStreak}일',
               ),
               _RecordRow(
                 icon: 'trophy',
                 label: '최장 연속 공부일',
-                value: '${st.longestStreak}일',
+                value: '${stats.longestStreak}일',
               ),
               _RecordRow(
                 icon: 'calendar-outline',
                 label: '최고의 날',
-                value: st.bestDay == null
-                    ? '—'
-                    : '${_shortDate(st.bestDay!.$1)} · ${formatMs(st.bestDay!.$2)}',
+                value: bestDayText,
               ),
               _RecordRow(
                 icon: 'time-outline',
                 label: '가장 긴 세션',
-                value: st.longestSession == 0
-                    ? '—'
-                    : formatMs(st.longestSession),
+                value: longestSessionText,
               ),
               _RecordRow(
                 icon: 'sunny-outline',
                 label: '주로 공부하는 시간',
-                value: st.peakTime ?? '—',
+                value: stats.peakTime ?? '—',
                 last: true,
               ),
             ],
@@ -502,22 +492,165 @@ class _Details extends StatelessWidget {
   }
 }
 
-String _shortDate(DateTime d) => '${d.month}월 ${d.day}일';
+/// A see-through box with a title (and optional grey text on the right).
+class _DetailSection extends StatelessWidget {
+  final String title;
+  final String? trailing;
+  final Widget child;
+  const _DetailSection({
+    required this.title,
+    required this.child,
+    this.trailing,
+  });
 
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
+    final trailingText = trailing;
+    return Container(
+      margin: EdgeInsets.only(bottom: scaled(12)),
+      padding: EdgeInsets.all(scaled(16)),
+      decoration: BoxDecoration(
+        color: onPrimary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(kSharp),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: scaled(15),
+                  fontWeight: FontWeight.w800,
+                  color: onPrimary,
+                ),
+              ),
+              SizedBox(width: scaled(12)),
+              if (trailingText != null)
+                Expanded(
+                  child: Text(
+                    trailingText,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: scaled(12),
+                      color: onPrimary.withValues(alpha: 0.6),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: scaled(14)),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// A small box with a label and a big number, two of them side by side.
+class _MiniStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _MiniStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
+    return Expanded(
+      child: Container(
+        padding: EdgeInsets.all(scaled(14)),
+        decoration: BoxDecoration(
+          color: onPrimary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(kSharp),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: scaled(12),
+                color: onPrimary.withValues(alpha: 0.6),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(height: scaled(4)),
+            OneLineText(
+              value,
+              alignment: Alignment.centerLeft,
+              style: TextStyle(
+                fontSize: scaled(18),
+                fontWeight: FontWeight.w800,
+                color: onPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "11월 25일"
+String _shortDate(DateTime date) => '${date.month}월 ${date.day}일';
+
+// ─── The numbers ─────────────────────────────────────────────────────────
+
+/// How long you studied on one weekday.
+class _DayTotal {
+  final String label; // '월', '화', ...
+  final int ms;
+  const _DayTotal(this.label, this.ms);
+}
+
+/// How long you studied one subject, in total.
+class _SubjectTotal {
+  final String name;
+  final int ms;
+  const _SubjectTotal(this.name, this.ms);
+}
+
+/// The day you studied the most.
+class _BestDay {
+  final DateTime date;
+  final int ms;
+  const _BestDay(this.date, this.ms);
+}
+
+/// Every number the panel shows, worked out once from the sessions.
 class _Stats {
   final int totalMs;
-  final List<(String, int)> week; // label, ms (Mon..Sun)
+
+  /// Monday to Sunday of this week.
+  final List<_DayTotal> week;
+
+  /// 0 = Monday ... 6 = Sunday.
   final int todayIndex;
   final int weekMs;
+
+  /// Last week, but only up to the same weekday as today.
   final int lastWeekMs;
   final int monthMs;
-  final List<int> heat; // 35 days, oldest first
-  final int heatMax;
-  final List<(String, int)> subjects;
+
+  /// Study time for each of the last 35 days (5 weeks), oldest first.
+  final List<int> heatmapDays;
+  final int heatmapBusiestDayMs;
+
+  /// Biggest subject first.
+  final List<_SubjectTotal> subjects;
   final int currentStreak;
   final int longestStreak;
-  final (DateTime, int)? bestDay;
-  final int longestSession;
+  final _BestDay? bestDay;
+  final int longestSessionMs;
+
+  /// Like '저녁 (18–24시)', or null if there's nothing yet.
   final String? peakTime;
 
   _Stats({
@@ -527,114 +660,75 @@ class _Stats {
     required this.weekMs,
     required this.lastWeekMs,
     required this.monthMs,
-    required this.heat,
-    required this.heatMax,
+    required this.heatmapDays,
+    required this.heatmapBusiestDayMs,
     required this.subjects,
     required this.currentStreak,
     required this.longestStreak,
     required this.bestDay,
-    required this.longestSession,
+    required this.longestSessionMs,
     required this.peakTime,
   });
 
-  String? get weekDeltaLabel {
-    if (lastWeekMs == 0) return weekMs == 0 ? null : '지난주 기록 없음';
-    final pct = ((weekMs - lastWeekMs) / lastWeekMs * 100).round();
-    return pct >= 0 ? '지난주 이맘때보다 +$pct%' : '지난주 이맘때보다 $pct%';
+  /// Like '지난주 이맘때보다 +20%', or null when there's nothing to compare.
+  String? get weekChangeLabel {
+    if (lastWeekMs == 0) {
+      if (weekMs == 0) return null;
+      return '지난주 기록 없음';
+    }
+    final changePercent = ((weekMs - lastWeekMs) / lastWeekMs * 100).round();
+    if (changePercent >= 0) return '지난주 이맘때보다 +$changePercent%';
+    return '지난주 이맘때보다 $changePercent%'; // already has a minus sign
   }
 
   factory _Stats.from(List<Session> sessions) {
     final now = DateTime.now();
-    final today = startOfDay(now.millisecondsSinceEpoch);
-    final daily = dailyTotals(sessions);
-    final totalMs = sessions.fold<int>(0, (a, s) => a + s.durationMs);
+    final todayStartMs = startOfDay(now.millisecondsSinceEpoch);
+    final msByDay = dailyTotals(sessions);
 
-    // Week (Mon..Sun) and last week.
-    final monday = weekMonday(now).millisecondsSinceEpoch;
-    const labels = ['월', '화', '수', '목', '금', '토', '일'];
-    final week = [
-      for (var i = 0; i < 7; i++) (labels[i], daily[addDays(monday, i)] ?? 0),
-    ];
-    final weekMs = week.fold<int>(0, (a, d) => a + d.$2);
-    final todayIndex = (now.weekday + 6) % 7;
-    // Compare with the same days of last week (Mon..today), so mid-week isn't unfair.
+    var totalMs = 0;
+    var longestSessionMs = 0;
+    for (final session in sessions) {
+      totalMs += session.durationMs;
+      if (session.durationMs > longestSessionMs) {
+        longestSessionMs = session.durationMs;
+      }
+    }
+
+    // This week (Monday to Sunday).
+    final mondayMs = weekMonday(now).millisecondsSinceEpoch;
+    final week = <_DayTotal>[];
+    var weekMs = 0;
+    for (var dayIndex = 0; dayIndex < 7; dayIndex++) {
+      final dayMs = msByDay[addDays(mondayMs, dayIndex)] ?? 0;
+      week.add(_DayTotal(_dayLabels[dayIndex], dayMs));
+      weekMs += dayMs;
+    }
+    final todayIndex = (now.weekday + 6) % 7; // DateTime.monday is 1
+
+    // Last week, only Monday up to today's weekday, so that comparing on a
+    // Wednesday isn't unfair.
     var lastWeekMs = 0;
-    for (var i = 0; i <= todayIndex; i++) {
-      lastWeekMs += daily[addDays(monday, i - 7)] ?? 0;
+    for (var dayIndex = 0; dayIndex <= todayIndex; dayIndex++) {
+      lastWeekMs += msByDay[addDays(mondayMs, dayIndex - 7)] ?? 0;
     }
 
     // This month.
-    final monthStart = DateTime(now.year, now.month).millisecondsSinceEpoch;
-    final monthMs = sessions
-        .where((s) => s.startTime >= monthStart)
-        .fold<int>(0, (a, s) => a + s.durationMs);
-
-    // Heatmap: 5 full weeks ending this Sunday.
-    final heatStart = addDays(monday, -28);
-    final heat = [
-      for (var i = 0; i < 35; i++) daily[addDays(heatStart, i)] ?? 0,
-    ];
-    final heatMax = heat.fold<int>(0, (a, b) => a > b ? a : b);
-
-    // Subjects.
-    final bySubject = <String, int>{};
-    for (final s in sessions) {
-      final name = (s.subject?.trim().isNotEmpty ?? false)
-          ? s.subject!.trim()
-          : '기타';
-      bySubject[name] = (bySubject[name] ?? 0) + s.durationMs;
-    }
-    final subjects = bySubject.entries.map((e) => (e.key, e.value)).toList()
-      ..sort((a, b) => b.$2.compareTo(a.$2));
-
-    // Streaks (any study on a day counts).
-    final days = daily.keys.toList()..sort();
-    var longest = 0, run = 0;
-    int? prev;
-    for (final d in days) {
-      run = (prev != null && addDays(prev, 1) == d) ? run + 1 : 1;
-      if (run > longest) longest = run;
-      prev = d;
-    }
-    var current = 0;
-    var check = daily.containsKey(today)
-        ? today
-        : prevDay(today); // today not studied yet doesn't break it
-    while (daily.containsKey(check)) {
-      current++;
-      check = prevDay(check);
+    final monthStartMs = DateTime(now.year, now.month).millisecondsSinceEpoch;
+    var monthMs = 0;
+    for (final session in sessions) {
+      if (session.startTime >= monthStartMs) monthMs += session.durationMs;
     }
 
-    // Best day, longest session.
-    (DateTime, int)? best;
-    daily.forEach((k, v) {
-      if (best == null || v > best!.$2)
-        best = (DateTime.fromMillisecondsSinceEpoch(k), v);
-    });
-    final longestSession = sessions.fold<int>(
-      0,
-      (a, s) => s.durationMs > a ? s.durationMs : a,
-    );
-
-    // Peak time of day, weighted by minutes.
-    final buckets = <String, int>{
-      '아침 (6–12시)': 0,
-      '오후 (12–18시)': 0,
-      '저녁 (18–24시)': 0,
-      '새벽 (0–6시)': 0,
-    };
-    for (final s in sessions) {
-      final h = s.start.hour;
-      final key = h < 6
-          ? '새벽 (0–6시)'
-          : h < 12
-          ? '아침 (6–12시)'
-          : h < 18
-          ? '오후 (12–18시)'
-          : '저녁 (18–24시)';
-      buckets[key] = buckets[key]! + s.durationMs;
+    // Heatmap: 5 full weeks, ending this Sunday.
+    final heatmapStartMs = addDays(mondayMs, -28);
+    final heatmapDays = <int>[];
+    var heatmapBusiestDayMs = 0;
+    for (var dayIndex = 0; dayIndex < 35; dayIndex++) {
+      final dayMs = msByDay[addDays(heatmapStartMs, dayIndex)] ?? 0;
+      heatmapDays.add(dayMs);
+      if (dayMs > heatmapBusiestDayMs) heatmapBusiestDayMs = dayMs;
     }
-    final peak = buckets.entries.reduce((a, b) => b.value > a.value ? b : a);
 
     return _Stats(
       totalMs: totalMs,
@@ -643,113 +737,143 @@ class _Stats {
       weekMs: weekMs,
       lastWeekMs: lastWeekMs,
       monthMs: monthMs,
-      heat: heat,
-      heatMax: heatMax,
-      subjects: subjects,
-      currentStreak: current,
-      longestStreak: longest,
-      bestDay: best,
-      longestSession: longestSession,
-      peakTime: peak.value == 0 ? null : peak.key,
+      heatmapDays: heatmapDays,
+      heatmapBusiestDayMs: heatmapBusiestDayMs,
+      subjects: _subjectTotals(sessions),
+      currentStreak: _currentStreak(msByDay, todayStartMs),
+      longestStreak: _longestStreak(msByDay),
+      bestDay: _findBestDay(msByDay),
+      longestSessionMs: longestSessionMs,
+      peakTime: _peakTimeOfDay(sessions),
     );
   }
 }
 
+/// Total time per subject, biggest first. Sessions with no subject are '기타'.
+List<_SubjectTotal> _subjectTotals(List<Session> sessions) {
+  final msBySubject = <String, int>{};
+  for (final session in sessions) {
+    var name = session.subject?.trim() ?? '';
+    if (name.isEmpty) name = '기타';
+    msBySubject[name] = (msBySubject[name] ?? 0) + session.durationMs;
+  }
+
+  final subjects = <_SubjectTotal>[];
+  msBySubject.forEach((name, ms) => subjects.add(_SubjectTotal(name, ms)));
+  subjects.sort((a, b) => b.ms.compareTo(a.ms));
+  return subjects;
+}
+
+/// The longest run of days in a row with any study.
+int _longestStreak(Map<int, int> msByDay) {
+  final studyDays = msByDay.keys.toList();
+  studyDays.sort();
+
+  var longest = 0;
+  var currentRun = 0;
+  int? previousDay;
+  for (final day in studyDays) {
+    final continuesRun = previousDay != null && addDays(previousDay, 1) == day;
+    if (continuesRun) {
+      currentRun++;
+    } else {
+      currentRun = 1;
+    }
+    if (currentRun > longest) longest = currentRun;
+    previousDay = day;
+  }
+  return longest;
+}
+
+/// How many days in a row you've studied, up to today.
+int _currentStreak(Map<int, int> msByDay, int todayStartMs) {
+  // Not having studied yet today doesn't break the streak,
+  // so in that case we start counting from yesterday.
+  var day = todayStartMs;
+  if (!msByDay.containsKey(day)) day = prevDay(day);
+
+  var streak = 0;
+  while (msByDay.containsKey(day)) {
+    streak++;
+    day = prevDay(day);
+  }
+  return streak;
+}
+
+_BestDay? _findBestDay(Map<int, int> msByDay) {
+  _BestDay? best;
+  msByDay.forEach((dayStartMs, ms) {
+    if (best == null || ms > best!.ms) {
+      best = _BestDay(DateTime.fromMillisecondsSinceEpoch(dayStartMs), ms);
+    }
+  });
+  return best;
+}
+
+String _timeOfDayLabel(int hour) {
+  if (hour < 6) return '새벽 (0–6시)';
+  if (hour < 12) return '아침 (6–12시)';
+  if (hour < 18) return '오후 (12–18시)';
+  return '저녁 (18–24시)';
+}
+
+/// The part of the day you study the most (by total time), or null.
+String? _peakTimeOfDay(List<Session> sessions) {
+  // The order here decides who wins a tie: the earlier one.
+  final msByTimeOfDay = <String, int>{
+    '아침 (6–12시)': 0,
+    '오후 (12–18시)': 0,
+    '저녁 (18–24시)': 0,
+    '새벽 (0–6시)': 0,
+  };
+  for (final session in sessions) {
+    final label = _timeOfDayLabel(session.start.hour);
+    msByTimeOfDay[label] = msByTimeOfDay[label]! + session.durationMs;
+  }
+
+  String? peakLabel;
+  var peakMs = 0;
+  msByTimeOfDay.forEach((label, ms) {
+    if (ms > peakMs) {
+      peakLabel = label;
+      peakMs = ms;
+    }
+  });
+  return peakLabel;
+}
+
+// ─── Charts and rows ─────────────────────────────────────────────────────
+
 class _WeekChart extends StatelessWidget {
-  final List<(String, int)> days;
+  final List<_DayTotal> days;
   final int todayIndex;
   const _WeekChart({required this.days, required this.todayIndex});
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final on = context.colors.onPrimary;
-    final max = days.fold<int>(0, (a, d) => d.$2 > a ? d.$2 : a);
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
+
+    var longestDayMs = 0;
+    for (final day in days) {
+      if (day.ms > longestDayMs) longestDayMs = day.ms;
+    }
+
     // Fixed slots for the labels and a flexible bar area, so nothing can
     // overflow whatever the screen size or system text size.
     return SizedBox(
-      height: rs(150),
+      height: scaled(150),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < days.length; i++)
+          for (var dayIndex = 0; dayIndex < days.length; dayIndex++)
             Expanded(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, c) {
-                        final labelH = rs(16), gap = rs(4);
-                        final barMax = (c.maxHeight - labelH - gap).clamp(
-                          0.0,
-                          double.infinity,
-                        );
-                        final target = max == 0
-                            ? rs(4)
-                            : (barMax * days[i].$2 / max).clamp(rs(4), barMax);
-                        return Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            SizedBox(
-                              height: labelH,
-                              child: days[i].$2 > 0
-                                  ? FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        _compact(days[i].$2),
-                                        style: TextStyle(
-                                          fontSize: rs(10),
-                                          color: on.withValues(
-                                            alpha: i == todayIndex ? 1 : 0.6,
-                                          ),
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                            SizedBox(height: gap),
-                            GrowIn(
-                              value: target,
-                              duration: Duration(milliseconds: 700 + i * 60),
-                              builder: (context, barH) => Container(
-                                width: rs(22),
-                                height: barH,
-                                decoration: BoxDecoration(
-                                  color: on.withValues(
-                                    alpha: i == todayIndex
-                                        ? 1
-                                        : (days[i].$2 == 0 ? 0.12 : 0.4),
-                                  ),
-                                  borderRadius: BorderRadius.circular(rs(7)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  SizedBox(height: rs(8)),
-                  SizedBox(
-                    height: rs(18),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        days[i].$1,
-                        style: TextStyle(
-                          fontSize: rs(12),
-                          color: on.withValues(
-                            alpha: i == todayIndex ? 1 : 0.6,
-                          ),
-                          fontWeight: i == todayIndex
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              child: _WeekChartColumn(
+                day: days[dayIndex],
+                dayIndex: dayIndex,
+                isToday: dayIndex == todayIndex,
+                longestDayMs: longestDayMs,
+                onPrimary: onPrimary,
               ),
             ),
         ],
@@ -758,53 +882,163 @@ class _WeekChart extends StatelessWidget {
   }
 }
 
-/// "1.5h", "40m": short labels above bars.
-String _compact(int ms) {
-  final mins = ms ~/ 60000;
-  if (mins >= 60) {
-    final h = mins / 60;
-    return h >= 10 ? '${h.round()}h' : '${h.toStringAsFixed(1)}h';
-  }
-  return mins == 0 ? '<1m' : '${mins}m';
-}
-
-class _Heatmap extends StatelessWidget {
-  final List<int> cells;
-  final int max;
-  const _Heatmap({required this.cells, required this.max});
+/// One day of the week chart: time label, bar, and weekday name.
+class _WeekChartColumn extends StatelessWidget {
+  final _DayTotal day;
+  final int dayIndex;
+  final bool isToday;
+  final int longestDayMs;
+  final Color onPrimary;
+  const _WeekChartColumn({
+    required this.day,
+    required this.dayIndex,
+    required this.isToday,
+    required this.longestDayMs,
+    required this.onPrimary,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final on = context.colors.onPrimary;
-    const labels = ['월', '화', '수', '목', '금', '토', '일'];
-    final today = startOfDay(DateTime.now().millisecondsSinceEpoch);
-    final start = addDays(
+    final scaled = ScreenScale.of(context);
+    final textOpacity = isToday ? 1.0 : 0.6;
+
+    double barOpacity;
+    if (isToday) {
+      barOpacity = 1;
+    } else if (day.ms == 0) {
+      barOpacity = 0.12;
+    } else {
+      barOpacity = 0.4;
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final labelHeight = scaled(16);
+              final gap = scaled(4);
+              final minBarHeight = scaled(4);
+              final maxBarHeight = (constraints.maxHeight - labelHeight - gap)
+                  .clamp(0.0, double.infinity);
+
+              var barHeight = minBarHeight;
+              if (longestDayMs > 0) {
+                barHeight = (maxBarHeight * day.ms / longestDayMs).clamp(
+                  minBarHeight,
+                  maxBarHeight,
+                );
+              }
+
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  SizedBox(
+                    height: labelHeight,
+                    child: day.ms > 0
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _shortDuration(day.ms),
+                              style: TextStyle(
+                                fontSize: scaled(10),
+                                color: onPrimary.withValues(alpha: textOpacity),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  SizedBox(height: gap),
+                  GrowIn(
+                    value: barHeight,
+                    // Each bar starts a little later than the one before.
+                    duration: Duration(milliseconds: 700 + dayIndex * 60),
+                    builder: (context, animatedHeight) => Container(
+                      width: scaled(22),
+                      height: animatedHeight,
+                      decoration: BoxDecoration(
+                        color: onPrimary.withValues(alpha: barOpacity),
+                        borderRadius: BorderRadius.circular(scaled(7)),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        SizedBox(height: scaled(8)),
+        SizedBox(
+          height: scaled(18),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              day.label,
+              style: TextStyle(
+                fontSize: scaled(12),
+                color: onPrimary.withValues(alpha: textOpacity),
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Short labels above the bars: "1.5h", "12h", "40m", "<1m".
+String _shortDuration(int ms) {
+  final minutes = ms ~/ 60000;
+  if (minutes == 0) return '<1m';
+  if (minutes < 60) return '${minutes}m';
+  final hours = minutes / 60;
+  if (hours >= 10) return '${hours.round()}h';
+  return '${hours.toStringAsFixed(1)}h';
+}
+
+/// A 7 x 5 grid of squares, one per day. Brighter = more study.
+class _Heatmap extends StatelessWidget {
+  /// 35 values, oldest first, starting on a Monday.
+  final List<int> dailyMs;
+  final int busiestDayMs;
+  const _Heatmap({required this.dailyMs, required this.busiestDayMs});
+
+  /// Square brightness for 1 to 4 "levels" of study.
+  static const _levelOpacities = [0.25, 0.45, 0.7, 0.95];
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
+    final todayStartMs = startOfDay(DateTime.now().millisecondsSinceEpoch);
+    final firstDayMs = addDays(
       weekMonday(DateTime.now()).millisecondsSinceEpoch,
       -28,
     );
 
-    Color colorFor(int ms) {
-      if (ms == 0 || max == 0) return on.withValues(alpha: 0.08);
-      final level = (ms / max * 4).ceil().clamp(
-        1,
-        4,
-      ); // 1 (faint) .. 4 (bright)
-      return on.withValues(alpha: const [0.25, 0.45, 0.7, 0.95][level - 1]);
+    Color squareColor(int ms) {
+      if (ms == 0 || busiestDayMs == 0) {
+        return onPrimary.withValues(alpha: 0.08);
+      }
+      // Split into 4 levels: 1 = a little ... 4 = close to your busiest day.
+      final level = (ms / busiestDayMs * 4).ceil().clamp(1, 4);
+      return onPrimary.withValues(alpha: _levelOpacities[level - 1]);
     }
 
     return Column(
       children: [
         Row(
           children: [
-            for (final l in labels)
+            for (final label in _dayLabels)
               Expanded(
                 child: Center(
                   child: Text(
-                    l,
+                    label,
                     style: TextStyle(
-                      fontSize: rs(11),
-                      color: on.withValues(alpha: 0.6),
+                      fontSize: scaled(11),
+                      color: onPrimary.withValues(alpha: 0.6),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -812,34 +1046,39 @@ class _Heatmap extends StatelessWidget {
               ),
           ],
         ),
-        SizedBox(height: rs(8)),
-        for (var w = 0; w < 5; w++)
+        SizedBox(height: scaled(8)),
+        for (var weekIndex = 0; weekIndex < 5; weekIndex++)
           Padding(
-            padding: EdgeInsets.only(bottom: rs(6)),
+            padding: EdgeInsets.only(bottom: scaled(6)),
             child: Row(
               children: [
-                for (var d = 0; d < 7; d++)
+                for (var weekday = 0; weekday < 7; weekday++)
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: rs(3)),
+                      padding: EdgeInsets.symmetric(horizontal: scaled(3)),
                       child: AspectRatio(
                         aspectRatio: 1,
                         child: Builder(
                           builder: (_) {
-                            final i = w * 7 + d;
-                            final day = addDays(start, i);
+                            final cellIndex = weekIndex * 7 + weekday;
+                            final dayMs = addDays(firstDayMs, cellIndex);
+                            final isFuture = dayMs > todayStartMs;
+                            final isToday = dayMs == todayStartMs;
                             return FadeSlideIn(
-                              index: w + d,
+                              // Squares appear in a diagonal wave.
+                              index: weekIndex + weekday,
                               offsetY: 6,
                               stagger: const Duration(milliseconds: 35),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: day > today
+                                  color: isFuture
                                       ? Colors.transparent
-                                      : colorFor(cells[i]),
-                                  borderRadius: BorderRadius.circular(rs(6)),
-                                  border: day == today
-                                      ? Border.all(color: on, width: 2)
+                                      : squareColor(dailyMs[cellIndex]),
+                                  borderRadius: BorderRadius.circular(
+                                    scaled(6),
+                                  ),
+                                  border: isToday
+                                      ? Border.all(color: onPrimary, width: 2)
                                       : null,
                                 ),
                               ),
@@ -857,9 +1096,12 @@ class _Heatmap extends StatelessWidget {
   }
 }
 
+/// A subject's name, time and share, with a bar under it.
 class _SubjectBar extends StatelessWidget {
   final String name;
   final int ms;
+
+  /// This subject's share of all study time, from 0 to 1.
   final double fraction;
   const _SubjectBar({
     required this.name,
@@ -869,10 +1111,10 @@ class _SubjectBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final on = context.colors.onPrimary;
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
     return Padding(
-      padding: EdgeInsets.only(bottom: rs(12)),
+      padding: EdgeInsets.only(bottom: scaled(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -884,44 +1126,44 @@ class _SubjectBar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: rs(14),
+                    fontSize: scaled(14),
                     fontWeight: FontWeight.w700,
-                    color: on,
+                    color: onPrimary,
                   ),
                 ),
               ),
               Text(
                 formatMs(ms),
                 style: TextStyle(
-                  fontSize: rs(13),
+                  fontSize: scaled(13),
                   fontWeight: FontWeight.w700,
-                  color: on,
+                  color: onPrimary,
                 ),
               ),
-              SizedBox(width: rs(6)),
+              SizedBox(width: scaled(6)),
               SizedBox(
-                width: rs(36),
+                width: scaled(36),
                 child: Text(
                   '${(fraction * 100).round()}%',
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    fontSize: rs(12),
-                    color: on.withValues(alpha: 0.6),
+                    fontSize: scaled(12),
+                    color: onPrimary.withValues(alpha: 0.6),
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: rs(6)),
+          SizedBox(height: scaled(6)),
           ClipRRect(
-            borderRadius: BorderRadius.circular(rs(4)),
+            borderRadius: BorderRadius.circular(scaled(4)),
             child: GrowIn(
               value: fraction.clamp(0, 1).toDouble(),
-              builder: (context, v) => LinearProgressIndicator(
-                value: v,
-                minHeight: rs(8),
-                backgroundColor: on.withValues(alpha: 0.12),
-                valueColor: AlwaysStoppedAnimation(on),
+              builder: (context, animatedFraction) => LinearProgressIndicator(
+                value: animatedFraction,
+                minHeight: scaled(8),
+                backgroundColor: onPrimary.withValues(alpha: 0.12),
+                valueColor: AlwaysStoppedAnimation(onPrimary),
               ),
             ),
           ),
@@ -931,6 +1173,7 @@ class _SubjectBar extends StatelessWidget {
   }
 }
 
+/// One row of 나의 기록: icon, label, and value. [last] hides the divider.
 class _RecordRow extends StatelessWidget {
   final String icon;
   final String label;
@@ -945,53 +1188,56 @@ class _RecordRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final on = context.colors.onPrimary;
+    final scaled = ScreenScale.of(context);
+    final onPrimary = context.colors.onPrimary;
     return Container(
-      padding: EdgeInsets.symmetric(vertical: rs(11)),
+      padding: EdgeInsets.symmetric(vertical: scaled(11)),
       decoration: BoxDecoration(
         border: last
             ? null
-            : Border(bottom: BorderSide(color: on.withValues(alpha: 0.1))),
+            : Border(
+                bottom: BorderSide(color: onPrimary.withValues(alpha: 0.1)),
+              ),
       ),
       child: Row(
         children: [
           Container(
-            width: rs(32),
-            height: rs(32),
+            width: scaled(32),
+            height: scaled(32),
             decoration: BoxDecoration(
-              color: on.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(rs(10)),
+              color: onPrimary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(scaled(10)),
             ),
             alignment: Alignment.center,
-            child: AppIcon(icon, size: rs(17), color: on),
+            child: AppIcon(icon, size: scaled(17), color: onPrimary),
           ),
-          SizedBox(width: rs(12)),
+          SizedBox(width: scaled(12)),
           Expanded(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: rs(14),
-                color: on.withValues(alpha: 0.75),
+                fontSize: scaled(14),
+                color: onPrimary.withValues(alpha: 0.75),
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          SizedBox(width: rs(8)),
-          // Value keeps its natural width (label shrinks first), capped so it can't overflow.
+          SizedBox(width: scaled(8)),
+          // The value keeps its natural width (the label shrinks first),
+          // up to a limit so it can't overflow.
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: rs(190)),
+            constraints: BoxConstraints(maxWidth: scaled(190)),
             child: Text(
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
               style: TextStyle(
-                fontSize: rs(14),
+                fontSize: scaled(14),
                 fontWeight: FontWeight.w800,
-                color: on,
+                color: onPrimary,
               ),
             ),
           ),

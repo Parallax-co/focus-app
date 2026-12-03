@@ -102,14 +102,15 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
   }
 
   Future<void> _pickExactTime() async {
-    var h = _timerMs ~/ 3600000;
-    var m = (_timerMs % 3600000) ~/ 60000;
-    var s = (_timerMs % 60000) ~/ 1000;
-    final ok = await showAppSheet<bool>(
+    // Split the timer into hours, minutes and seconds for the wheels.
+    var hours = _timerMs ~/ 3600000;
+    var minutes = (_timerMs % 3600000) ~/ 60000;
+    var seconds = (_timerMs % 60000) ~/ 1000;
+    final confirmed = await showAppSheet<bool>(
       context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) {
-          final c = ctx.colors;
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final colors = sheetContext.colors;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,33 +120,34 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: c.text,
+                  color: colors.text,
                 ),
               ),
               const SizedBox(height: 16),
               TimeWheelPicker(
-                hours: h,
-                minutes: m,
-                seconds: s,
-                rs: Rs.of(ctx),
-                onChanged: (a, b, d) => set(() {
-                  h = a;
-                  m = b;
-                  s = d;
-                }),
+                hours: hours,
+                minutes: minutes,
+                seconds: seconds,
+                scaled: ScreenScale.of(sheetContext),
+                onChanged: (newHours, newMinutes, newSeconds) =>
+                    setSheetState(() {
+                      hours = newHours;
+                      minutes = newMinutes;
+                      seconds = newSeconds;
+                    }),
               ),
               const SizedBox(height: 20),
               _PrimaryButton(
                 label: '확인',
-                onTap: () => Navigator.of(ctx).pop(true),
+                onTap: () => Navigator.of(sheetContext).pop(true),
               ),
             ],
           );
         },
       ),
     );
-    if (ok == true && mounted) {
-      setState(() => _timerMs = (h * 3600 + m * 60 + s) * 1000);
+    if (confirmed == true && mounted) {
+      setState(() => _timerMs = (hours * 3600 + minutes * 60 + seconds) * 1000);
     }
   }
 
@@ -162,33 +164,37 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
   }
 
   Future<void> _openTimelapse() async {
-    final m = await Navigator.of(context).push<FaceMask>(
+    final chosenMask = await Navigator.of(context).push<FaceMask>(
       MaterialPageRoute(builder: (_) => _TimelapsePage(mask: _mask)),
     );
-    if (m != null && mounted) {
-      setState(() => _mask = m);
-      setFaceMaskPreferred(m);
+    if (chosenMask != null && mounted) {
+      setState(() => _mask = chosenMask);
+      setFaceMaskPreferred(chosenMask);
     }
   }
 
+  /// "1:05:00", or "25:00" when it's under an hour.
   String _clock(int ms) {
-    final t = ms ~/ 1000;
-    final h = t ~/ 3600, m = (t % 3600) ~/ 60, s = t % 60;
-    return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+    final totalSeconds = ms ~/ 1000;
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    if (hours > 0) return '$hours:${two(minutes)}:${two(seconds)}';
+    return '${two(minutes)}:${two(seconds)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final isTimer = _mode == FocusMode.timer;
     final sectionLabel = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w800,
-      color: c.textFaint,
+      color: colors.textFaint,
     );
 
     return Scaffold(
-      backgroundColor: c.bg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -224,7 +230,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                               fontWeight: FontWeight.w800,
                               letterSpacing: -3,
                               height: 1,
-                              color: c.text,
+                              color: colors.text,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -242,8 +248,8 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: isTimer && _timerMs < _minTimerMs
-                                ? c.danger
-                                : c.textFaint,
+                                ? colors.danger
+                                : colors.textFaint,
                           ),
                         ),
                       ],
@@ -300,8 +306,8 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                   const SizedBox(height: 4),
                   _OptionRow(
                     icon: 'contract',
-                    iconBg: c.tint,
-                    iconColor: c.primary,
+                    iconBg: colors.tint,
+                    iconColor: colors.primary,
                     title: '학습 계약',
                     sub: _draft.on && _draft.objective.trim().isNotEmpty
                         ? _draft.objective.trim()
@@ -310,11 +316,11 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                     onTap: _openContract,
                   ),
                   if (timelapseSupported) ...[
-                    Divider(height: 1, color: c.border),
+                    Divider(height: 1, color: colors.border),
                     _OptionRow(
                       icon: 'timelapse',
-                      iconBg: c.secondary.withValues(alpha: 0.35),
-                      iconColor: c.text,
+                      iconBg: colors.secondary.withValues(alpha: 0.35),
+                      iconColor: colors.text,
                       title: '집중 타임랩스',
                       sub: '15초 영상 · ${_mask.label}',
                       value: '켜짐',
@@ -379,16 +385,16 @@ class _ContractPageState extends State<_ContractPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     final label = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w800,
-      color: c.textFaint,
+      color: colors.textFaint,
     );
     final ok = _objective.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: c.bg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -410,7 +416,7 @@ class _ContractPageState extends State<_ContractPage> {
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.6,
                       height: 1.35,
-                      color: c.text,
+                      color: colors.text,
                     ),
                   ),
                   const SizedBox(height: 30),
@@ -443,7 +449,7 @@ class _ContractPageState extends State<_ContractPage> {
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            color: c.text,
+                            color: colors.text,
                           ),
                         ),
                       ),
@@ -479,7 +485,7 @@ class _ContractPageState extends State<_ContractPage> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: c.surface,
+                        color: colors.surface,
                         borderRadius: BorderRadius.circular(kSharp),
                       ),
                       child: Text(
@@ -487,7 +493,7 @@ class _ContractPageState extends State<_ContractPage> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: c.text,
+                          color: colors.text,
                         ),
                       ),
                     )
@@ -513,7 +519,7 @@ class _ContractPageState extends State<_ContractPage> {
                           '계약 없이 시작하기',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: c.textFaint,
+                            color: colors.textFaint,
                           ),
                         ),
                       ),
@@ -544,7 +550,7 @@ class _TimelapsePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     Widget option(FaceMask m, Widget icon, String desc) {
       final sel = m == mask;
       return Padding(
@@ -554,7 +560,7 @@ class _TimelapsePage extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: sel ? c.primary : c.surface,
+              color: sel ? colors.primary : colors.surface,
               borderRadius: BorderRadius.circular(kSharp),
             ),
             child: Row(
@@ -563,7 +569,7 @@ class _TimelapsePage extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: sel ? Colors.white : c.bg,
+                    color: sel ? Colors.white : colors.bg,
                     borderRadius: BorderRadius.circular(kSharp),
                   ),
                   alignment: Alignment.center,
@@ -579,7 +585,7 @@ class _TimelapsePage extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: sel ? Colors.white : c.text,
+                          color: sel ? Colors.white : colors.text,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -590,13 +596,14 @@ class _TimelapsePage extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: sel
                               ? Colors.white.withValues(alpha: 0.75)
-                              : c.textFaint,
+                              : colors.textFaint,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (sel) Icon(Icons.check_circle_rounded, color: c.secondary),
+                if (sel)
+                  Icon(Icons.check_circle_rounded, color: colors.secondary),
               ],
             ),
           ),
@@ -605,7 +612,7 @@ class _TimelapsePage extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: c.bg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -625,7 +632,7 @@ class _TimelapsePage extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.6,
                       height: 1.35,
-                      color: c.text,
+                      color: colors.text,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -634,7 +641,7 @@ class _TimelapsePage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: c.textFaint,
+                      color: colors.textFaint,
                     ),
                   ),
                   const SizedBox(height: 26),
@@ -643,23 +650,22 @@ class _TimelapsePage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: c.textFaint,
+                      color: colors.textFaint,
                     ),
                   ),
                   const SizedBox(height: 10),
                   option(
                     FaceMask.none,
-                    Icon(Icons.face_rounded, color: c.primary, size: 26),
+                    Icon(Icons.face_rounded, color: colors.primary, size: 26),
                     '얼굴이 그대로 보여요',
                   ),
                   option(
-                    FaceMask.orbi,
-                    Image.asset(orbiMaskAsset, height: 32),
-                    '얼굴 위에 오르비가 앉아요',
-                  ),
-                  option(
                     FaceMask.blur,
-                    Icon(Icons.blur_on_rounded, color: c.primary, size: 28),
+                    Icon(
+                      Icons.blur_on_rounded,
+                      color: colors.primary,
+                      size: 28,
+                    ),
                     '얼굴을 흐리게 가려요',
                   ),
                 ],
@@ -685,14 +691,14 @@ class _TopBar extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Row(
         children: [
           IconButton(
             onPressed: onBack,
-            icon: Icon(icon, color: c.text),
+            icon: Icon(icon, color: colors.text),
           ),
           Expanded(
             child: Text(
@@ -701,7 +707,7 @@ class _TopBar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: c.text,
+                color: colors.text,
               ),
             ),
           ),
@@ -724,7 +730,7 @@ class _Segmented extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     Widget seg(String t, bool on, bool value) => Expanded(
       child: Tap(
         activeOpacity: 0.85,
@@ -734,7 +740,7 @@ class _Segmented extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on ? c.primary : Colors.transparent,
+            color: on ? colors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(kSharp - 3),
           ),
           child: Text(
@@ -742,7 +748,7 @@ class _Segmented extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: on ? Colors.white : c.textFaint,
+              color: on ? Colors.white : colors.textFaint,
             ),
           ),
         ),
@@ -751,7 +757,7 @@ class _Segmented extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: c.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Row(
@@ -773,7 +779,7 @@ class _Pill extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     return Tap(
       activeOpacity: 0.85,
       onTap: onTap,
@@ -784,7 +790,7 @@ class _Pill extends StatelessWidget {
           vertical: small ? 8 : 11,
         ),
         decoration: BoxDecoration(
-          color: selected ? c.secondary : c.surface,
+          color: selected ? colors.secondary : colors.surface,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
@@ -792,7 +798,7 @@ class _Pill extends StatelessWidget {
           style: TextStyle(
             fontSize: small ? 13 : 14,
             fontWeight: FontWeight.w800,
-            color: selected ? c.onSecondary : c.text,
+            color: selected ? colors.onSecondary : colors.text,
           ),
         ),
       ),
@@ -813,17 +819,17 @@ class _Field extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       decoration: BoxDecoration(
-        color: c.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(kSharp),
       ),
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 20, color: c.textFaint),
+            Icon(icon, size: 20, color: colors.textFaint),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -833,7 +839,7 @@ class _Field extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: c.text,
+                color: colors.text,
               ),
               decoration: InputDecoration(
                 isCollapsed: true,
@@ -841,7 +847,7 @@ class _Field extends StatelessWidget {
                 counterText: '',
                 hintText: hint,
                 hintStyle: TextStyle(
-                  color: c.textFaint,
+                  color: colors.textFaint,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -868,7 +874,7 @@ class _OptionRow extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     return Tap(
       activeOpacity: 0.7,
       onTap: onTap,
@@ -896,7 +902,7 @@ class _OptionRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: c.text,
+                      color: colors.text,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -907,7 +913,7 @@ class _OptionRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: c.textFaint,
+                      color: colors.textFaint,
                     ),
                   ),
                 ],
@@ -919,10 +925,10 @@ class _OptionRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: c.textFaint,
+                color: colors.textFaint,
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.textFaint),
+            Icon(Icons.chevron_right_rounded, color: colors.textFaint),
           ],
         ),
       ),
@@ -936,7 +942,7 @@ class _RoundBtn extends StatelessWidget {
   const _RoundBtn({required this.icon, this.onTap});
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     return Tap(
       activeOpacity: 0.8,
       onTap: onTap,
@@ -945,8 +951,11 @@ class _RoundBtn extends StatelessWidget {
         child: Container(
           width: 42,
           height: 42,
-          decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
-          child: Icon(icon, color: c.primary),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: colors.primary),
         ),
       ),
     );
@@ -960,7 +969,7 @@ class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({required this.label, this.icon, this.onTap});
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: onTap == null ? 0.4 : 1,
@@ -971,7 +980,7 @@ class _PrimaryButton extends StatelessWidget {
           height: 58,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: c.primary,
+            color: colors.primary,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(

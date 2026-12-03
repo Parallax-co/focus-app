@@ -1,6 +1,6 @@
-// Phase 2 maths: Ghost Mode (you vs past you), personal records, and the
-// Study Replay timelines/recaps. Everything is derived from the sessions the
-// app already stores, so there is nothing extra to sync.
+// The maths behind Ghost Mode (you vs. past you), personal records, and
+// Study Replay. Everything is worked out from the sessions the app already
+// stores, so there is nothing extra to save or sync.
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'stats.dart';
@@ -9,37 +9,91 @@ import 'storage.dart';
 // ─── Shared helpers ──────────────────────────────────────────────────────
 
 /// Milliseconds of study that fall inside [from, to).
+/// A session that only partly overlaps counts only the overlapping part.
 int studiedBetween(List<Session> sessions, int from, int to) {
   if (to <= from) return 0;
   var total = 0;
-  for (final s in sessions) {
-    final a = s.startTime < from ? from : s.startTime;
-    final b = s.endTime > to ? to : s.endTime;
-    if (b > a) total += b - a;
+  for (final session in sessions) {
+    final overlapStart = session.startTime < from ? from : session.startTime;
+    final overlapEnd = session.endTime > to ? to : session.endTime;
+    if (overlapEnd > overlapStart) total += overlapEnd - overlapStart;
   }
   return total;
 }
 
-List<Session> sessionsStartedIn(List<Session> sessions, int from, int to) =>
-    sessions.where((s) => s.startTime >= from && s.startTime < to).toList()
-      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+/// Sessions that started inside [from, to), oldest first.
+List<Session> sessionsStartedIn(List<Session> sessions, int from, int to) {
+  final found = sessions.where((session) {
+    return session.startTime >= from && session.startTime < to;
+  }).toList();
+  found.sort((a, b) => a.startTime.compareTo(b.startTime));
+  return found;
+}
 
-String subjectOf(Session s) {
-  final sub = (s.subject ?? '').trim();
-  if (sub.isNotEmpty && sub != '기타') return sub;
-  final c = (s.contract?.subject ?? '').trim();
-  if (c.isNotEmpty) return c;
-  return sub.isEmpty ? '기타' : sub;
+/// The session's subject. If it's empty or '기타', the learning contract's
+/// subject is used instead, if there is one.
+String subjectOf(Session session) {
+  final subject = (session.subject ?? '').trim();
+  if (subject.isNotEmpty && subject != '기타') return subject;
+  final contractSubject = (session.contract?.subject ?? '').trim();
+  if (contractSubject.isNotEmpty) return contractSubject;
+  if (subject.isEmpty) return '기타';
+  return subject;
 }
 
 const _weekdayShort = ['월', '화', '수', '목', '금', '토', '일'];
-String weekdayShort(DateTime d) => _weekdayShort[d.weekday - 1];
+
+/// '월', '화', ... for the given date.
+String weekdayShort(DateTime date) => _weekdayShort[date.weekday - 1];
+
+int _totalMs(Iterable<Session> sessions) {
+  var total = 0;
+  for (final session in sessions) {
+    total += session.durationMs;
+  }
+  return total;
+}
+
+/// Finds the biggest value in [msByKey]. Returns null if every value is 0.
+/// When two are equal, the one that came first wins.
+int? _keyWithMostMs(Map<int, int> msByKey) {
+  int? bestKey;
+  var bestMs = 0;
+  msByKey.forEach((key, ms) {
+    if (ms > bestMs) {
+      bestMs = ms;
+      bestKey = key;
+    }
+  });
+  return bestKey;
+}
+
+/// The longest run of days in a row, given day start times.
+int _longestRunOfDays(Iterable<int> dayStarts) {
+  final sortedDays = dayStarts.toList();
+  sortedDays.sort();
+
+  var longest = 0;
+  var currentRun = 0;
+  int? previousDay;
+  for (final day in sortedDays) {
+    final continuesRun = previousDay != null && addDays(previousDay, 1) == day;
+    if (continuesRun) {
+      currentRun++;
+    } else {
+      currentRun = 1;
+    }
+    if (currentRun > longest) longest = currentRun;
+    previousDay = day;
+  }
+  return longest;
+}
 
 // ─── Ghost Mode ──────────────────────────────────────────────────────────
 
 enum GhostPeriod { day, week, month }
 
-extension GhostPeriodX on GhostPeriod {
+extension GhostPeriodLabel on GhostPeriod {
   String get label => switch (this) {
     GhostPeriod.day => '오늘',
     GhostPeriod.week => '이번 주',
@@ -51,19 +105,35 @@ class GhostRace {
   final GhostPeriod period;
   final String youLabel;
   final String ghostLabel;
-  final int youMs; // you, so far
-  final int ghostByNowMs; // past you at the same point in the period
-  final int ghostTotalMs; // past you over the whole period
+
+  /// You, so far.
+  final int youMs;
+
+  /// Past you, at the same point in the period.
+  final int ghostByNowMs;
+
+  /// Past you, over the whole period.
+  final int ghostTotalMs;
   final int youSessions;
-  final int ghostSessions; // by the same point
+
+  /// Past you's sessions, up to the same point.
+  final int ghostSessions;
   final int youContracts;
   final int youContractsDone;
   final int ghostContracts;
   final int ghostContractsDone;
-  final List<double> youCurve; // cumulative ms, up to "now"
-  final List<double> ghostCurve; // cumulative ms, whole period
-  final List<String> axisLabels; // 3-5 labels spread under the chart
-  final double nowFraction; // where now sits in the period (0..1)
+
+  /// Running total (ms) at each chart point, up to now.
+  final List<double> youCurve;
+
+  /// Running total (ms) at each chart point, for the whole period.
+  final List<double> ghostCurve;
+
+  /// 3 to 7 labels spread under the chart.
+  final List<String> axisLabels;
+
+  /// Where "now" is in the period, from 0 (start) to 1 (end).
+  final double nowFraction;
 
   const GhostRace({
     required this.period,
@@ -84,14 +154,26 @@ class GhostRace {
     required this.nowFraction,
   });
 
+  /// How far ahead (positive) or behind (negative) you are.
   int get diffMs => youMs - ghostByNowMs;
   bool get ahead => diffMs >= 0;
   bool get ghostEmpty => ghostTotalMs == 0;
 }
 
+int _countContracts(List<Session> sessions) {
+  return sessions.where((session) => session.contract != null).length;
+}
+
+int _countContractsDone(List<Session> sessions) {
+  return sessions
+      .where((session) => session.contract?.fulfilled ?? false)
+      .length;
+}
+
 /// Races the current day/week/month against the previous one, comparing at
-/// the same point in time ("by now"), the way a racing game's ghost does.
+/// the same point in time ("by now"), like the ghost in a racing game.
 /// [liveExtraMs] adds a session that is still running (focus screen).
+/// [boost] makes the ghost stronger, e.g. 1.2 = 20% stronger.
 GhostRace ghostRace(
   List<Session> sessions,
   GhostPeriod period, {
@@ -99,90 +181,111 @@ GhostRace ghostRace(
   int liveExtraMs = 0,
   double boost = 1.0,
 }) {
-  final n = now ?? DateTime.now();
-  final nowMs = n.millisecondsSinceEpoch;
-  late int youStart, youEnd, ghostStart, ghostEnd;
-  late String youLabel, ghostLabel;
-  late List<String> axis;
-  late int points;
+  final currentTime = now ?? DateTime.now();
+  final nowMs = currentTime.millisecondsSinceEpoch;
+
+  // Pick the two periods to compare, the labels, and how many chart points.
+  int youStart;
+  int youEnd;
+  int ghostStart;
+  int ghostEnd;
+  String youLabel;
+  String ghostLabel;
+  List<String> axisLabels;
+  int chartPoints;
 
   switch (period) {
     case GhostPeriod.day:
+      // Today vs. the same weekday last week.
       youStart = startOfDay(nowMs);
       youEnd = addDays(youStart, 1);
       ghostStart = addDays(youStart, -7);
       ghostEnd = addDays(ghostStart, 1);
       youLabel = '오늘';
-      ghostLabel = '지난주 ${weekdayShort(n)}요일';
-      axis = ['0시', '6시', '12시', '18시', '24시'];
-      points = 48;
+      ghostLabel = '지난주 ${weekdayShort(currentTime)}요일';
+      axisLabels = ['0시', '6시', '12시', '18시', '24시'];
+      chartPoints = 48;
     case GhostPeriod.week:
-      youStart = weekMonday(n).millisecondsSinceEpoch;
+      // This week vs. last week.
+      youStart = weekMonday(currentTime).millisecondsSinceEpoch;
       youEnd = addDays(youStart, 7);
       ghostStart = addDays(youStart, -7);
       ghostEnd = youStart;
       youLabel = '이번 주';
       ghostLabel = '지난주';
-      axis = ['월', '화', '수', '목', '금', '토', '일'];
-      points = 28;
+      axisLabels = ['월', '화', '수', '목', '금', '토', '일'];
+      chartPoints = 28;
     case GhostPeriod.month:
-      final first = DateTime(n.year, n.month, 1);
-      final prev = DateTime(n.year, n.month - 1, 1);
-      youStart = first.millisecondsSinceEpoch;
-      youEnd = DateTime(n.year, n.month + 1, 1).millisecondsSinceEpoch;
-      ghostStart = prev.millisecondsSinceEpoch;
+      // This month vs. last month.
+      final thisMonth = DateTime(currentTime.year, currentTime.month, 1);
+      final lastMonth = DateTime(currentTime.year, currentTime.month - 1, 1);
+      final nextMonth = DateTime(currentTime.year, currentTime.month + 1, 1);
+      youStart = thisMonth.millisecondsSinceEpoch;
+      youEnd = nextMonth.millisecondsSinceEpoch;
+      ghostStart = lastMonth.millisecondsSinceEpoch;
       ghostEnd = youStart;
-      youLabel = '${n.month}월';
-      ghostLabel = '${prev.month}월';
-      final days = DateTime(n.year, n.month + 1, 0).day;
-      axis = ['1일', '${(days / 2).round()}일', '$days일'];
-      points = days;
+      youLabel = '${currentTime.month}월';
+      ghostLabel = '${lastMonth.month}월';
+      // Day 0 of next month = the last day of this month.
+      final daysInMonth = DateTime(
+        currentTime.year,
+        currentTime.month + 1,
+        0,
+      ).day;
+      axisLabels = ['1일', '${(daysInMonth / 2).round()}일', '$daysInMonth일'];
+      chartPoints = daysInMonth;
   }
 
-  final youLen = youEnd - youStart;
-  final ghostLen = ghostEnd - ghostStart;
-  final elapsed = (nowMs - youStart).clamp(0, youLen);
-  final frac = youLen == 0 ? 0.0 : elapsed / youLen;
-  // Same fraction of the ghost's period (months differ in length).
-  final ghostCut = ghostStart + (ghostLen * frac).round();
+  final youLength = youEnd - youStart;
+  final ghostLength = ghostEnd - ghostStart;
+  final elapsed = (nowMs - youStart).clamp(0, youLength);
+  final nowFraction = youLength == 0 ? 0.0 : elapsed / youLength;
+  // Cut the ghost's period at the same fraction (months differ in length).
+  final ghostNow = ghostStart + (ghostLength * nowFraction).round();
 
   final youMs = studiedBetween(sessions, youStart, nowMs) + liveExtraMs;
-  final ghostByNow = (studiedBetween(sessions, ghostStart, ghostCut) * boost).round();
-  final ghostTotal = (studiedBetween(sessions, ghostStart, ghostEnd) * boost).round();
+  final ghostByNowMs = (studiedBetween(sessions, ghostStart, ghostNow) * boost)
+      .round();
+  final ghostTotalMs = (studiedBetween(sessions, ghostStart, ghostEnd) * boost)
+      .round();
 
-  final youList = sessionsStartedIn(sessions, youStart, nowMs);
-  final ghostList = sessionsStartedIn(sessions, ghostStart, ghostCut);
-  int contracts(List<Session> l) => l.where((s) => s.contract != null).length;
-  int done(List<Session> l) => l.where((s) => s.contract?.fulfilled ?? false).length;
+  final youSessions = sessionsStartedIn(sessions, youStart, nowMs);
+  final ghostSessions = sessionsStartedIn(sessions, ghostStart, ghostNow);
 
+  // The two chart lines: running totals at evenly spaced points.
   final ghostCurve = <double>[];
   final youCurve = <double>[];
-  for (var i = 0; i <= points; i++) {
-    final f = i / points;
-    ghostCurve.add(studiedBetween(sessions, ghostStart, ghostStart + (ghostLen * f).round()) * boost);
-    if (f <= frac) {
-      youCurve.add(studiedBetween(sessions, youStart, youStart + (youLen * f).round()).toDouble());
+  for (var point = 0; point <= chartPoints; point++) {
+    final fraction = point / chartPoints;
+    final ghostPointEnd = ghostStart + (ghostLength * fraction).round();
+    ghostCurve.add(studiedBetween(sessions, ghostStart, ghostPointEnd) * boost);
+    if (fraction <= nowFraction) {
+      final youPointEnd = youStart + (youLength * fraction).round();
+      youCurve.add(studiedBetween(sessions, youStart, youPointEnd).toDouble());
     }
   }
   youCurve.add(youMs.toDouble()); // end the line exactly at "now"
+
+  // A session that is still running counts as one more session.
+  final liveSession = liveExtraMs > 0 ? 1 : 0;
 
   return GhostRace(
     period: period,
     youLabel: youLabel,
     ghostLabel: ghostLabel,
     youMs: youMs,
-    ghostByNowMs: ghostByNow,
-    ghostTotalMs: ghostTotal,
-    youSessions: youList.length + (liveExtraMs > 0 ? 1 : 0),
-    ghostSessions: ghostList.length,
-    youContracts: contracts(youList),
-    youContractsDone: done(youList),
-    ghostContracts: contracts(ghostList),
-    ghostContractsDone: done(ghostList),
+    ghostByNowMs: ghostByNowMs,
+    ghostTotalMs: ghostTotalMs,
+    youSessions: youSessions.length + liveSession,
+    ghostSessions: ghostSessions.length,
+    youContracts: _countContracts(youSessions),
+    youContractsDone: _countContractsDone(youSessions),
+    ghostContracts: _countContracts(ghostSessions),
+    ghostContractsDone: _countContractsDone(ghostSessions),
     youCurve: youCurve,
     ghostCurve: ghostCurve,
-    axisLabels: axis,
-    nowFraction: frac,
+    axisLabels: axisLabels,
+    nowFraction: nowFraction,
   );
 }
 
@@ -192,13 +295,35 @@ const challengeOptions = [0, 10, 20, 30];
 
 Future<int> readGhostChallenge() async {
   final prefs = await SharedPreferences.getInstance();
-  final v = prefs.getInt(_challengeKey) ?? 0;
-  return challengeOptions.contains(v) ? v : 0;
+  final savedPercent = prefs.getInt(_challengeKey) ?? 0;
+  if (challengeOptions.contains(savedPercent)) return savedPercent;
+  return 0;
 }
 
-Future<void> writeGhostChallenge(int pct) async {
+Future<void> writeGhostChallenge(int percent) async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setInt(_challengeKey, pct);
+  await prefs.setInt(_challengeKey, percent);
+}
+
+/// Quick ghost check for the focus screen while a session is running.
+/// Returns (you so far today including the live session,
+///          past you by this time on the same weekday last week).
+(int, int) ghostDayNow(
+  List<Session> sessions,
+  int liveExtraMs, {
+  DateTime? now,
+}) {
+  final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+  final todayStart = startOfDay(nowMs);
+  final ghostDayStart = addDays(todayStart, -7);
+  final timeIntoDay = nowMs - todayStart;
+  final youMs = studiedBetween(sessions, todayStart, nowMs) + liveExtraMs;
+  final ghostMs = studiedBetween(
+    sessions,
+    ghostDayStart,
+    ghostDayStart + timeIntoDay,
+  );
+  return (youMs, ghostMs);
 }
 
 // ─── Personal records ────────────────────────────────────────────────────
@@ -207,7 +332,9 @@ class PersonalRecords {
   final int bestDayMs;
   final DateTime? bestDay;
   final int bestWeekMs;
-  final DateTime? bestWeek; // Monday
+
+  /// The Monday of the best week.
+  final DateTime? bestWeek;
   final int longestSessionMs;
   final Session? longestSession;
   final int longestStreak;
@@ -228,59 +355,44 @@ class PersonalRecords {
   });
 }
 
-PersonalRecords personalRecords(List<Session> sessions, {DateTime? now}) {
-  final n = now ?? DateTime.now();
-  final daily = dailyTotals(sessions);
-  var bestDayMs = 0;
-  int? bestDayKey;
-  daily.forEach((k, v) {
-    if (v > bestDayMs) {
-      bestDayMs = v;
-      bestDayKey = k;
-    }
-  });
+DateTime? _dateOrNull(int? ms) {
+  if (ms == null) return null;
+  return DateTime.fromMillisecondsSinceEpoch(ms);
+}
 
-  final weekly = <int, int>{};
-  for (final s in sessions) {
-    final k = weekMonday(s.start).millisecondsSinceEpoch;
-    weekly[k] = (weekly[k] ?? 0) + s.durationMs;
+PersonalRecords personalRecords(List<Session> sessions, {DateTime? now}) {
+  final currentTime = now ?? DateTime.now();
+  final msByDay = dailyTotals(sessions);
+
+  final msByWeek = <int, int>{}; // key = that week's Monday
+  for (final session in sessions) {
+    final monday = weekMonday(session.start).millisecondsSinceEpoch;
+    msByWeek[monday] = (msByWeek[monday] ?? 0) + session.durationMs;
   }
-  var bestWeekMs = 0;
-  int? bestWeekKey;
-  weekly.forEach((k, v) {
-    if (v > bestWeekMs) {
-      bestWeekMs = v;
-      bestWeekKey = k;
-    }
-  });
 
   Session? longest;
-  for (final s in sessions) {
-    if (longest == null || s.durationMs > longest.durationMs) longest = s;
+  for (final session in sessions) {
+    if (longest == null || session.durationMs > longest.durationMs) {
+      longest = session;
+    }
   }
 
-  final days = daily.keys.toList()..sort();
-  var best = 0, run = 0;
-  int? prev;
-  for (final d in days) {
-    run = (prev != null && addDays(prev, 1) == d) ? run + 1 : 1;
-    if (run > best) best = run;
-    prev = d;
-  }
+  final bestDayKey = _keyWithMostMs(msByDay);
+  final bestWeekKey = _keyWithMostMs(msByWeek);
+  final todayKey = startOfDay(currentTime.millisecondsSinceEpoch);
+  final thisWeekKey = weekMonday(currentTime).millisecondsSinceEpoch;
 
-  final todayKey = startOfDay(n.millisecondsSinceEpoch);
-  final weekKey = weekMonday(n).millisecondsSinceEpoch;
   return PersonalRecords(
-    bestDayMs: bestDayMs,
-    bestDay: bestDayKey == null ? null : DateTime.fromMillisecondsSinceEpoch(bestDayKey!),
-    bestWeekMs: bestWeekMs,
-    bestWeek: bestWeekKey == null ? null : DateTime.fromMillisecondsSinceEpoch(bestWeekKey!),
+    bestDayMs: bestDayKey == null ? 0 : msByDay[bestDayKey]!,
+    bestDay: _dateOrNull(bestDayKey),
+    bestWeekMs: bestWeekKey == null ? 0 : msByWeek[bestWeekKey]!,
+    bestWeek: _dateOrNull(bestWeekKey),
     longestSessionMs: longest?.durationMs ?? 0,
     longestSession: longest,
-    longestStreak: best,
-    currentStreak: streakFrom(daily),
-    todayMs: daily[todayKey] ?? 0,
-    thisWeekMs: weekly[weekKey] ?? 0,
+    longestStreak: _longestRunOfDays(msByDay.keys),
+    currentStreak: streakFrom(msByDay),
+    todayMs: msByDay[todayKey] ?? 0,
+    thisWeekMs: msByWeek[thisWeekKey] ?? 0,
   );
 }
 
@@ -288,7 +400,7 @@ PersonalRecords personalRecords(List<Session> sessions, {DateTime? now}) {
 
 enum ReplayPeriod { day, week, month, year }
 
-extension ReplayPeriodX on ReplayPeriod {
+extension ReplayPeriodLabel on ReplayPeriod {
   String get label => switch (this) {
     ReplayPeriod.day => '하루',
     ReplayPeriod.week => '주간',
@@ -298,22 +410,39 @@ extension ReplayPeriodX on ReplayPeriod {
 }
 
 /// The [from, to) window of [period] that is [offset] steps before now.
-(DateTime, DateTime) replayWindow(ReplayPeriod period, int offset, {DateTime? now}) {
-  final n = now ?? DateTime.now();
+/// For example: week, offset 1 = last week, Monday to the next Monday.
+(DateTime, DateTime) replayWindow(
+  ReplayPeriod period,
+  int offset, {
+  DateTime? now,
+}) {
+  final currentTime = now ?? DateTime.now();
   switch (period) {
     case ReplayPeriod.day:
-      final d = DateTime(n.year, n.month, n.day - offset);
-      return (d, DateTime(d.year, d.month, d.day + 1));
+      final day = DateTime(
+        currentTime.year,
+        currentTime.month,
+        currentTime.day - offset,
+      );
+      return (day, DateTime(day.year, day.month, day.day + 1));
     case ReplayPeriod.week:
-      final m = weekMonday(n);
-      final s = DateTime(m.year, m.month, m.day - 7 * offset);
-      return (s, DateTime(s.year, s.month, s.day + 7));
+      final thisMonday = weekMonday(currentTime);
+      final monday = DateTime(
+        thisMonday.year,
+        thisMonday.month,
+        thisMonday.day - 7 * offset,
+      );
+      return (monday, DateTime(monday.year, monday.month, monday.day + 7));
     case ReplayPeriod.month:
-      final s = DateTime(n.year, n.month - offset, 1);
-      return (s, DateTime(s.year, s.month + 1, 1));
+      final firstDay = DateTime(
+        currentTime.year,
+        currentTime.month - offset,
+        1,
+      );
+      return (firstDay, DateTime(firstDay.year, firstDay.month + 1, 1));
     case ReplayPeriod.year:
-      final s = DateTime(n.year - offset, 1, 1);
-      return (s, DateTime(s.year + 1, 1, 1));
+      final firstDay = DateTime(currentTime.year - offset, 1, 1);
+      return (firstDay, DateTime(firstDay.year + 1, 1, 1));
   }
 }
 
@@ -326,8 +455,8 @@ String replayTitle(ReplayPeriod period, int offset, DateTime from) {
     case ReplayPeriod.week:
       if (offset == 0) return '이번 주';
       if (offset == 1) return '지난주';
-      final end = DateTime(from.year, from.month, from.day + 6);
-      return '${from.month}.${from.day} – ${end.month}.${end.day}';
+      final sunday = DateTime(from.year, from.month, from.day + 6);
+      return '${from.month}.${from.day} – ${sunday.month}.${sunday.day}';
     case ReplayPeriod.month:
       if (offset == 0) return '이번 달';
       return '${from.year}년 ${from.month}월';
@@ -344,24 +473,43 @@ class Milestone {
   const Milestone(this.icon, this.title, this.detail, this.at);
 }
 
+/// How long you studied one subject.
+class SubjectTime {
+  final String subject;
+  final int ms;
+  const SubjectTime(this.subject, this.ms);
+}
+
 class StudyRecap {
   final DateTime from;
   final DateTime to;
-  final List<Session> sessions; // chronological
+
+  /// Oldest first.
+  final List<Session> sessions;
   final int totalMs;
   final int activeDays;
-  final List<(String, int)> subjects; // by time, desc
+
+  /// Biggest first.
+  final List<SubjectTime> subjects;
   final DateTime? bestDay;
   final int bestDayMs;
   final Session? longest;
-  final int? goldenHour; // hour of day with the most study
-  final List<int> hourly; // 24 buckets, ms
-  final List<int> buckets; // per day (week/month) or per month (year)
+
+  /// The hour of the day (0-23) with the most study.
+  final int? goldenHour;
+
+  /// 24 values: ms studied in each hour of the day.
+  final List<int> hourly;
+
+  /// ms per day (week/month view) or per month (year view).
+  final List<int> buckets;
   final int contracts;
   final int contractsDone;
   final int avgFulfillment;
   final List<Milestone> milestones;
-  final int previousTotalMs; // same-length window just before
+
+  /// Total for the period just before, for comparison.
+  final int previousTotalMs;
 
   const StudyRecap({
     required this.from,
@@ -386,160 +534,234 @@ class StudyRecap {
   bool get isEmpty => sessions.isEmpty;
 }
 
-StudyRecap studyRecap(List<Session> all, ReplayPeriod period, int offset, {DateTime? now}) {
+/// Adds [session] to [msByHour], split over each hour it covered.
+/// For example, 9:40 to 10:20 adds 20 minutes to 9 and 20 minutes to 10.
+void _addToHours(Session session, List<int> msByHour) {
+  var position = session.startTime;
+  while (position < session.endTime) {
+    final time = DateTime.fromMillisecondsSinceEpoch(position);
+    final nextHourStart = DateTime(
+      time.year,
+      time.month,
+      time.day,
+      time.hour + 1,
+    ).millisecondsSinceEpoch;
+    final pieceEnd = nextHourStart < session.endTime
+        ? nextHourStart
+        : session.endTime;
+    msByHour[time.hour] += pieceEnd - position;
+    position = pieceEnd;
+  }
+}
+
+StudyRecap studyRecap(
+  List<Session> allSessions,
+  ReplayPeriod period,
+  int offset, {
+  DateTime? now,
+}) {
   final (from, to) = replayWindow(period, offset, now: now);
-  final (pFrom, pTo) = replayWindow(period, offset + 1, now: now);
-  final f = from.millisecondsSinceEpoch, t = to.millisecondsSinceEpoch;
-  final list = sessionsStartedIn(all, f, t);
+  final (previousFrom, previousTo) = replayWindow(period, offset + 1, now: now);
+  final fromMs = from.millisecondsSinceEpoch;
+  final toMs = to.millisecondsSinceEpoch;
+  final sessions = sessionsStartedIn(allSessions, fromMs, toMs);
 
-  final daily = dailyTotals(list);
-  var bestDayMs = 0;
-  int? bestKey;
-  daily.forEach((k, v) {
-    if (v > bestDayMs) {
-      bestDayMs = v;
-      bestKey = k;
-    }
-  });
+  final msByDay = dailyTotals(sessions);
+  final bestDayKey = _keyWithMostMs(msByDay);
 
-  final bySubject = <String, int>{};
-  final hourly = List<int>.filled(24, 0);
+  // Subjects, hours of the day, and the longest session.
+  final msBySubject = <String, int>{};
+  final msByHour = List<int>.filled(24, 0);
   Session? longest;
-  var total = 0;
-  for (final s in list) {
-    total += s.durationMs;
-    final sub = subjectOf(s);
-    bySubject[sub] = (bySubject[sub] ?? 0) + s.durationMs;
-    // Spread each session over the hours it covered.
-    var cur = s.startTime;
-    while (cur < s.endTime) {
-      final d = DateTime.fromMillisecondsSinceEpoch(cur);
-      final nextHour = DateTime(d.year, d.month, d.day, d.hour + 1).millisecondsSinceEpoch;
-      final end = nextHour < s.endTime ? nextHour : s.endTime;
-      hourly[d.hour] += end - cur;
-      cur = end;
+  for (final session in sessions) {
+    final subject = subjectOf(session);
+    msBySubject[subject] = (msBySubject[subject] ?? 0) + session.durationMs;
+    _addToHours(session, msByHour);
+    if (longest == null || session.durationMs > longest.durationMs) {
+      longest = session;
     }
-    if (longest == null || s.durationMs > longest.durationMs) longest = s;
   }
-  int? golden;
-  for (var h = 0; h < 24; h++) {
-    if (hourly[h] > 0 && (golden == null || hourly[h] > hourly[golden])) golden = h;
+  final subjects = <SubjectTime>[];
+  msBySubject.forEach((subject, ms) => subjects.add(SubjectTime(subject, ms)));
+  subjects.sort((a, b) => b.ms.compareTo(a.ms));
+
+  int? goldenHour;
+  for (var hour = 0; hour < 24; hour++) {
+    if (msByHour[hour] == 0) continue;
+    if (goldenHour == null || msByHour[hour] > msByHour[goldenHour]) {
+      goldenHour = hour;
+    }
   }
 
+  // Bars for the chart: one per month for a year, one per day otherwise.
+  // (The day view has no bars.)
   final buckets = <int>[];
   if (period == ReplayPeriod.year) {
-    for (var m = 0; m < 12; m++) {
-      final a = DateTime(from.year, m + 1, 1).millisecondsSinceEpoch;
-      final b = DateTime(from.year, m + 2, 1).millisecondsSinceEpoch;
-      buckets.add(list.where((s) => s.startTime >= a && s.startTime < b).fold(0, (x, s) => x + s.durationMs));
+    for (var monthIndex = 0; monthIndex < 12; monthIndex++) {
+      final monthStart = DateTime(from.year, monthIndex + 1, 1);
+      final monthEnd = DateTime(from.year, monthIndex + 2, 1);
+      final inMonth = sessions.where((session) {
+        return session.startTime >= monthStart.millisecondsSinceEpoch &&
+            session.startTime < monthEnd.millisecondsSinceEpoch;
+      });
+      buckets.add(_totalMs(inMonth));
     }
   } else if (period != ReplayPeriod.day) {
-    var d = f;
-    while (d < t) {
-      buckets.add(daily[d] ?? 0);
-      d = addDays(d, 1);
+    var day = fromMs;
+    while (day < toMs) {
+      buckets.add(msByDay[day] ?? 0);
+      day = addDays(day, 1);
     }
   }
 
-  final withContract = list.where((s) => s.contract != null).toList();
+  // Learning contracts.
+  final withContract = sessions.where((s) => s.contract != null).toList();
+  final contractsDone = withContract.where((s) => s.contract!.fulfilled);
   final evaluated = withContract.where((s) => s.contract!.evaluated).toList();
-  final avgFulfil = evaluated.isEmpty
-      ? 0
-      : (evaluated.fold<int>(0, (a, s) => a + s.contract!.fulfillment!) / evaluated.length).round();
+  var averageFulfillment = 0;
+  if (evaluated.isNotEmpty) {
+    var fulfillmentSum = 0;
+    for (final session in evaluated) {
+      fulfillmentSum += session.contract!.fulfillment!;
+    }
+    averageFulfillment = (fulfillmentSum / evaluated.length).round();
+  }
+
+  final previousSessions = sessionsStartedIn(
+    allSessions,
+    previousFrom.millisecondsSinceEpoch,
+    previousTo.millisecondsSinceEpoch,
+  );
 
   return StudyRecap(
     from: from,
     to: to,
-    sessions: list,
-    totalMs: total,
-    activeDays: daily.length,
-    subjects: bySubject.entries.map((e) => (e.key, e.value)).toList()..sort((a, b) => b.$2.compareTo(a.$2)),
-    bestDay: bestKey == null ? null : DateTime.fromMillisecondsSinceEpoch(bestKey!),
-    bestDayMs: bestDayMs,
+    sessions: sessions,
+    totalMs: _totalMs(sessions),
+    activeDays: msByDay.length,
+    subjects: subjects,
+    bestDay: _dateOrNull(bestDayKey),
+    bestDayMs: bestDayKey == null ? 0 : msByDay[bestDayKey]!,
     longest: longest,
-    goldenHour: golden,
-    hourly: hourly,
+    goldenHour: goldenHour,
+    hourly: msByHour,
     buckets: buckets,
     contracts: withContract.length,
-    contractsDone: withContract.where((s) => s.contract!.fulfilled).length,
-    avgFulfillment: avgFulfil,
-    milestones: milestonesIn(all, f, t),
-    previousTotalMs: sessionsStartedIn(all, pFrom.millisecondsSinceEpoch, pTo.millisecondsSinceEpoch)
-        .fold(0, (a, s) => a + s.durationMs),
+    contractsDone: contractsDone.length,
+    avgFulfillment: averageFulfillment,
+    milestones: milestonesIn(allSessions, fromMs, toMs),
+    previousTotalMs: _totalMs(previousSessions),
   );
 }
 
+// Milestone targets.
 const _hourMarks = [1, 5, 10, 25, 50, 100, 200, 300, 500, 1000];
 const _sessionMarks = [1, 10, 25, 50, 100, 200, 500, 1000];
 const _streakMarks = [3, 7, 14, 30, 50, 100];
 
-/// Milestones whose moment fell inside [from, to): cumulative hours, session
-/// counts, study streaks and the first kept learning contract.
-List<Milestone> milestonesIn(List<Session> all, int from, int to) {
-  final chrono = [...all]..sort((a, b) => a.startTime.compareTo(b.startTime));
-  final out = <Milestone>[];
-  var cum = 0, count = 0, hourIdx = 0, sessIdx = 0, streakIdx = 0, run = 0;
-  int? lastDay;
-  var firstContract = false;
-  for (final s in chrono) {
-    final at = s.start;
-    final inside = s.startTime >= from && s.startTime < to;
-    cum += s.durationMs;
-    count++;
-    while (hourIdx < _hourMarks.length && cum >= _hourMarks[hourIdx] * 3600000) {
-      if (inside) out.add(Milestone('time', '누적 ${_hourMarks[hourIdx]}시간 돌파', '지금까지 쌓은 집중 시간', at));
-      hourIdx++;
-    }
-    while (sessIdx < _sessionMarks.length && count >= _sessionMarks[sessIdx]) {
-      if (inside) {
-        out.add(Milestone(
-          'flag',
-          _sessionMarks[sessIdx] == 1 ? '첫 집중 세션' : '${_sessionMarks[sessIdx]}번째 세션',
-          _sessionMarks[sessIdx] == 1 ? '모든 건 여기서 시작됐어요' : '꾸준함이 쌓이고 있어요',
-          at,
-        ));
+/// Milestones whose moment fell inside [from, to): total hours, session
+/// counts, study streaks, and the first kept learning contract.
+///
+/// It replays every session from the very first one, so it knows exactly
+/// which session crossed each mark.
+List<Milestone> milestonesIn(List<Session> allSessions, int from, int to) {
+  final oldestFirst = [...allSessions];
+  oldestFirst.sort((a, b) => a.startTime.compareTo(b.startTime));
+
+  final milestones = <Milestone>[];
+  var totalMs = 0;
+  var sessionCount = 0;
+  var nextHourMark = 0; // index into _hourMarks
+  var nextSessionMark = 0; // index into _sessionMarks
+  var nextStreakMark = 0; // index into _streakMarks
+  var streakDays = 0;
+  int? lastStudyDay;
+  var firstContractDone = false;
+
+  for (final session in oldestFirst) {
+    final at = session.start;
+    final isInside = session.startTime >= from && session.startTime < to;
+    totalMs += session.durationMs;
+    sessionCount++;
+
+    // Total hours
+    while (nextHourMark < _hourMarks.length &&
+        totalMs >= _hourMarks[nextHourMark] * 3600000) {
+      if (isInside) {
+        milestones.add(
+          Milestone(
+            'time',
+            '누적 ${_hourMarks[nextHourMark]}시간 돌파',
+            '지금까지 쌓은 집중 시간',
+            at,
+          ),
+        );
       }
-      sessIdx++;
+      nextHourMark++;
     }
-    final day = startOfDay(s.startTime);
-    if (day != lastDay) {
-      run = (lastDay != null && addDays(lastDay, 1) == day) ? run + 1 : 1;
-      lastDay = day;
-      // Re-arm streak milestones after a broken streak only once they're beaten.
-      while (streakIdx < _streakMarks.length && run >= _streakMarks[streakIdx]) {
-        if (inside) out.add(Milestone('flame', '${_streakMarks[streakIdx]}일 연속 공부', '하루도 빠짐없이 해냈어요', at));
-        streakIdx++;
+
+    // Number of sessions
+    while (nextSessionMark < _sessionMarks.length &&
+        sessionCount >= _sessionMarks[nextSessionMark]) {
+      if (isInside) {
+        final mark = _sessionMarks[nextSessionMark];
+        if (mark == 1) {
+          milestones.add(Milestone('flag', '첫 집중 세션', '모든 건 여기서 시작됐어요', at));
+        } else {
+          milestones.add(Milestone('flag', '$mark번째 세션', '꾸준함이 쌓이고 있어요', at));
+        }
+      }
+      nextSessionMark++;
+    }
+
+    // Days in a row (only checked on the first session of each day)
+    final day = startOfDay(session.startTime);
+    if (day != lastStudyDay) {
+      final continuesStreak =
+          lastStudyDay != null && addDays(lastStudyDay, 1) == day;
+      streakDays = continuesStreak ? streakDays + 1 : 1;
+      lastStudyDay = day;
+      // After a broken streak, a mark only counts again once it is beaten.
+      while (nextStreakMark < _streakMarks.length &&
+          streakDays >= _streakMarks[nextStreakMark]) {
+        if (isInside) {
+          milestones.add(
+            Milestone(
+              'flame',
+              '${_streakMarks[nextStreakMark]}일 연속 공부',
+              '하루도 빠짐없이 해냈어요',
+              at,
+            ),
+          );
+        }
+        nextStreakMark++;
       }
     }
-    if (!firstContract && (s.contract?.fulfilled ?? false)) {
-      firstContract = true;
-      if (inside) out.add(Milestone('contract', '첫 학습 계약 달성', s.contract!.objective, at));
+
+    // First kept learning contract
+    if (!firstContractDone && (session.contract?.fulfilled ?? false)) {
+      firstContractDone = true;
+      if (isInside) {
+        milestones.add(
+          Milestone('contract', '첫 학습 계약 달성', session.contract!.objective, at),
+        );
+      }
     }
   }
-  return out;
+  return milestones;
 }
 
-/// Recent distinct subjects, most recent first (for quick-pick chips).
+/// Recent different subjects, newest first (for the quick-pick chips).
 List<String> recentSubjects(List<Session> sessions, {int max = 6}) {
-  final sorted = [...sessions]..sort((a, b) => b.startTime.compareTo(a.startTime));
-  final out = <String>[];
-  for (final s in sorted) {
-    final sub = subjectOf(s);
-    if (sub == '기타' || out.contains(sub)) continue;
-    out.add(sub);
-    if (out.length >= max) break;
-  }
-  return out;
-}
+  final newestFirst = [...sessions];
+  newestFirst.sort((a, b) => b.startTime.compareTo(a.startTime));
 
-/// Cheap "by now" ghost check for the running focus screen (no curves).
-/// Returns (you so far incl. the live session, past you by this time).
-(int, int) ghostDayNow(List<Session> sessions, int liveExtraMs, {DateTime? now}) {
-  final n = now ?? DateTime.now();
-  final nowMs = n.millisecondsSinceEpoch;
-  final today = startOfDay(nowMs);
-  final ghostStart = addDays(today, -7);
-  final you = studiedBetween(sessions, today, nowMs) + liveExtraMs;
-  final ghost = studiedBetween(sessions, ghostStart, ghostStart + (nowMs - today));
-  return (you, ghost);
+  final subjects = <String>[];
+  for (final session in newestFirst) {
+    final subject = subjectOf(session);
+    if (subject == '기타' || subjects.contains(subject)) continue;
+    subjects.add(subject);
+    if (subjects.length >= max) break;
+  }
+  return subjects;
 }

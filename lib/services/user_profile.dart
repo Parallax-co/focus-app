@@ -7,7 +7,8 @@ Future<void> ensureUserProfile(User user) async {
   final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
   final snap = await ref.get();
   final email = user.email ?? '';
-  final displayName = user.displayName ?? (email.isNotEmpty ? email.split('@').first : 'User');
+  final displayName =
+      user.displayName ?? (email.isNotEmpty ? email.split('@').first : 'User');
 
   if (!snap.exists) {
     await ref.set({
@@ -17,10 +18,11 @@ Future<void> ensureUserProfile(User user) async {
       'createdAt': DateTime.now().millisecondsSinceEpoch,
     });
   } else {
-    await ref.set(
-      {'email': email, 'emailLower': email.toLowerCase(), 'displayName': displayName},
-      SetOptions(merge: true),
-    );
+    await ref.set({
+      'email': email,
+      'emailLower': email.toLowerCase(),
+      'displayName': displayName,
+    }, SetOptions(merge: true));
   }
 }
 
@@ -28,7 +30,9 @@ Future<void> ensureUserProfile(User user) async {
 Stream<User?> watchAuthAndSyncProfile() {
   return FirebaseAuth.instance.authStateChanges().map((user) {
     if (user != null) {
-      ensureUserProfile(user).catchError((e) => debugPrint('ensureUserProfile failed: $e'));
+      ensureUserProfile(
+        user,
+      ).catchError((e) => debugPrint('ensureUserProfile failed: $e'));
     }
     return user;
   });
@@ -51,8 +55,8 @@ Future<int> loadDailyGoal() async {
         .collection('users')
         .doc(user.uid)
         .get();
-    final v = snap.data()?['dailyGoalMs'];
-    if (v is int && v > 0) dailyGoalMs.value = v;
+    final savedGoal = snap.data()?['dailyGoalMs'];
+    if (savedGoal is int && savedGoal > 0) dailyGoalMs.value = savedGoal;
   } catch (e) {
     debugPrint('loadDailyGoal failed: $e');
   }
@@ -63,17 +67,17 @@ Future<void> saveDailyGoal(int ms) async {
   dailyGoalMs.value = ms;
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
-  await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-    {'dailyGoalMs': ms},
-    SetOptions(merge: true),
-  );
+  await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+    'dailyGoalMs': ms,
+  }, SetOptions(merge: true));
 }
 
 /// "3시간", "2시간 30분", "45분"
 String goalLabel(int ms) {
-  final mins = ms ~/ 60000;
-  final h = mins ~/ 60, m = mins % 60;
-  if (h > 0 && m > 0) return '$h시간 $m분';
-  if (h > 0) return '$h시간';
-  return '$m분';
+  final totalMinutes = ms ~/ 60000;
+  final hours = totalMinutes ~/ 60;
+  final minutes = totalMinutes % 60;
+  if (hours > 0 && minutes > 0) return '$hours시간 $minutes분';
+  if (hours > 0) return '$hours시간';
+  return '$minutes분';
 }

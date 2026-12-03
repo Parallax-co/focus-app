@@ -1,4 +1,4 @@
-// app/index.tsx — time-of-day hero (greeting, Orbi, today's orbit ring), start button, week/streak
+// app/index.tsx — hero, start button, week/streak
 // cards and the last 3 study days.
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -113,8 +113,9 @@ Future<void> startFocusFlow(
 ]) async {
   final loggedIn = context.read<User?>() != null;
   if (!loggedIn) {
-    if (await showLoginRequired(context) && context.mounted)
+    if (await showLoginRequired(context) && context.mounted) {
       context.go('/profile');
+    }
     return;
   }
   final recent = recentSubjects(sessions ?? await getSessions());
@@ -143,10 +144,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final s = await _computeStats();
+    final stats = await _computeStats();
     if (!mounted) return;
     setState(() {
-      _stats = s;
+      _stats = stats;
       _loading = false;
     });
   }
@@ -169,8 +170,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final st = _stats;
+    final colors = context.colors;
+    final stats = _stats;
     final user = context.watch<User?>();
     final name = (user?.displayName ?? '').trim().isNotEmpty
         ? user!.displayName!.trim()
@@ -178,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
     final now = DateTime.now();
 
     return Scaffold(
-      backgroundColor: c.bg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -196,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                       height: 46,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: c.primaryDark,
+                        color: colors.primaryDark,
                         shape: BoxShape.circle,
                       ),
                       child: Text(
@@ -222,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
-                            color: c.text,
+                            color: colors.text,
                           ),
                         ),
                         Text(
@@ -230,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: c.textFaint,
+                            color: colors.textFaint,
                           ),
                         ),
                       ],
@@ -242,11 +243,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
               ValueListenableBuilder<int>(
                 valueListenable: dailyGoalMs,
                 builder: (_, goal, _) => TodayCard(
-                  todayMs: st.todayMs,
+                  todayMs: stats.todayMs,
                   goalMs: goal,
-                  streakDays: st.streakDays,
-                  weekMs: st.weekMs,
-                  vsLastWeekMs: st.vsLastWeekMs,
+                  streakDays: stats.streakDays,
+                  weekMs: stats.weekMs,
+                  vsLastWeekMs: stats.vsLastWeekMs,
                   loading: _loading,
                   onGoalTap: () async {
                     await showGoalSheet(context);
@@ -263,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
-                      color: c.text,
+                      color: colors.text,
                     ),
                   ),
                   const Spacer(),
@@ -274,24 +275,24 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: c.textFaint,
+                        color: colors.textFaint,
                       ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              if (st.recent.isEmpty)
+              if (stats.recent.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: c.surface,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(kSharp),
                   ),
                   child: Text(
                     _loading ? '불러오는 중...' : '세션을 끝내면 여기에 쌓여요',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: c.textFaint, fontSize: 13),
+                    style: TextStyle(color: colors.textFaint, fontSize: 13),
                   ),
                 )
               else
@@ -300,10 +301,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                     for (var i = 0; i < 2; i++) ...[
                       if (i == 1) const SizedBox(width: 12),
                       Expanded(
-                        child: i < st.recent.length
+                        child: i < stats.recent.length
                             ? RecentSessionCard(
-                                session: st.recent[i],
-                                dayLabel: _dayLabel(st.recent[i].startTime),
+                                session: stats.recent[i],
+                                dayLabel: _dayLabel(stats.recent[i].startTime),
                                 featured: i == 0,
                                 onOpen: () => context.go('/history'),
                                 onPlay: _onStart,
@@ -315,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
                 ),
               const SizedBox(height: 12),
               GhostStrip(
-                sessions: st.sessions,
+                sessions: stats.sessions,
                 loading: _loading,
                 onTap: () async {
                   await context.push('/ghost');
@@ -324,8 +325,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteFocusReload {
               ),
               const SizedBox(height: 12),
               WeekFlowCard(
-                thisWeek: st.thisWeek,
-                lastWeek: st.lastWeek,
+                thisWeek: stats.thisWeek,
+                lastWeek: stats.lastWeek,
                 todayIndex: (now.weekday + 6) % 7,
               ),
             ], start: 1),

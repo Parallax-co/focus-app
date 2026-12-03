@@ -40,12 +40,12 @@ class FocusArgs {
 }
 
 String _formatElapsed(int ms) {
-  final total = (ms < 0 ? 0 : ms) ~/ 1000;
-  final h = total ~/ 3600;
-  final m = (total % 3600) ~/ 60;
-  final s = total % 60;
-  if (h > 0) return '$h:${two(m)}:${two(s)}';
-  return '${two(m)}:${two(s)}';
+  final totalSeconds = (ms < 0 ? 0 : ms) ~/ 1000;
+  final hours = totalSeconds ~/ 3600;
+  final minutes = (totalSeconds % 3600) ~/ 60;
+  final seconds = totalSeconds % 60;
+  if (hours > 0) return '$hours:${two(minutes)}:${two(seconds)}';
+  return '${two(minutes)}:${two(seconds)}';
 }
 
 class FocusScreen extends StatefulWidget {
@@ -65,10 +65,12 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
   int? _targetMs;
   LearningContract? _contract;
   String? get _subjectName {
-    final v = (_contract?.subject ?? widget.args?.subject ?? '').trim();
-    return v.isEmpty ? null : v;
+    final subject = (_contract?.subject ?? widget.args?.subject ?? '').trim();
+    return subject.isEmpty ? null : subject;
   }
-  FaceMask _mask = FaceMask.none; // chosen before starting; fixed for the session
+
+  FaceMask _mask =
+      FaceMask.none; // chosen before starting; fixed for the session
   List<Session> _past = const [];
   bool _ended = false;
   bool _firedComplete = false;
@@ -105,16 +107,22 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     final savedValid = saved != null && saved.isValid;
     final args = widget.args;
 
-    final nextId = args?.sessionId ?? (savedValid ? saved.sessionId : _fallbackId);
-    final nextStart = savedValid && saved.sessionId == nextId ? saved.startTime : now;
+    final nextId =
+        args?.sessionId ?? (savedValid ? saved.sessionId : _fallbackId);
+    final nextStart = savedValid && saved.sessionId == nextId
+        ? saved.startTime
+        : now;
 
     FocusMode nextMode;
     int? nextTarget;
     final LearningContract? nextContract =
-        args?.contract ?? (savedValid && saved.sessionId == nextId ? saved.contract : null);
+        args?.contract ??
+        (savedValid && saved.sessionId == nextId ? saved.contract : null);
     if (args != null) {
       nextMode = args.mode;
-      nextTarget = args.mode == FocusMode.timer && (args.targetMs ?? 0) > 0 ? args.targetMs : null;
+      nextTarget = args.mode == FocusMode.timer && (args.targetMs ?? 0) > 0
+          ? args.targetMs
+          : null;
     } else if (savedValid) {
       nextMode = saved.mode;
       nextTarget = saved.targetMs;
@@ -130,20 +138,25 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
       _mode = nextMode;
       _targetMs = nextMode == FocusMode.timer ? nextTarget : null;
       _contract = nextContract;
-      _mask = args?.faceMask ??
-          (savedValid && saved.sessionId == nextId ? faceMaskFromName(saved.faceMask) : FaceMask.none);
+      _mask =
+          args?.faceMask ??
+          (savedValid && saved.sessionId == nextId
+              ? faceMaskFromName(saved.faceMask)
+              : FaceMask.none);
       _elapsedMs = DateTime.now().millisecondsSinceEpoch - nextStart;
       _ready = true;
     });
 
-    await writeActiveSession(ActiveFocusSession(
-      sessionId: nextId,
-      startTime: nextStart,
-      mode: nextMode,
-      targetMs: _targetMs,
-      contract: _contract,
-      faceMask: _mask.name,
-    ));
+    await writeActiveSession(
+      ActiveFocusSession(
+        sessionId: nextId,
+        startTime: nextStart,
+        mode: nextMode,
+        targetMs: _targetMs,
+        contract: _contract,
+        faceMask: _mask.name,
+      ),
+    );
     if (!mounted) return;
     // The timelapse camera always records a session (and carries on after
     // an app restart); the user only picks how their face is hidden.
@@ -153,11 +166,15 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     // Past sessions for the live ghost race (this session excluded).
     getSessions().then((all) {
-      if (mounted) setState(() => _past = all.where((x) => x.id != nextId).toList());
+      if (mounted) {
+        setState(() => _past = all.where((x) => x.id != nextId).toList());
+      }
     });
 
     // Restored a timer that already ran out while the app was closed.
-    if (_mode == FocusMode.timer && _targetMs != null && _elapsedMs >= _targetMs!) {
+    if (_mode == FocusMode.timer &&
+        _targetMs != null &&
+        _elapsedMs >= _targetMs!) {
       _firedComplete = true;
       _onTimerComplete();
       return;
@@ -176,7 +193,10 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     if (start == null || !mounted) return;
     final elapsed = DateTime.now().millisecondsSinceEpoch - start;
     setState(() => _elapsedMs = elapsed < 0 ? 0 : elapsed);
-    if (_mode == FocusMode.timer && _targetMs != null && elapsed >= _targetMs! && !_firedComplete) {
+    if (_mode == FocusMode.timer &&
+        _targetMs != null &&
+        elapsed >= _targetMs! &&
+        !_firedComplete) {
       _firedComplete = true;
       _ticker?.cancel();
       _onTimerComplete();
@@ -189,7 +209,9 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     _alertActive = true;
     Future<void> once() async {
       if (!_alertActive) return;
-      Vibration.vibrate(pattern: [0, 300, 150, 300, 150, 300]).catchError((_) {});
+      Vibration.vibrate(
+        pattern: [0, 300, 150, 300, 150, 300],
+      ).catchError((_) {});
       try {
         await _player.stop();
         await _player.play(AssetSource('sound/timer-done.wav'));
@@ -236,14 +258,16 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     final current = _startTime == null ? 0 : now - _startTime!;
     final newTarget = current + extraMs;
     setState(() => _targetMs = newTarget);
-    writeActiveSession(ActiveFocusSession(
-      sessionId: _sessionId,
-      startTime: _startTime ?? now,
-      mode: _mode,
-      targetMs: newTarget,
-      contract: _contract,
-      faceMask: _mask.name,
-    ));
+    writeActiveSession(
+      ActiveFocusSession(
+        sessionId: _sessionId,
+        startTime: _startTime ?? now,
+        mode: _mode,
+        targetMs: newTarget,
+        contract: _contract,
+        faceMask: _mask.name,
+      ),
+    );
     _startTicker();
   }
 
@@ -256,32 +280,45 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('세션 종료', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: colors.text)),
+            Text(
+              '세션 종료',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: colors.text,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               '지금 집중 세션을 종료하시겠어요?\n화면이 꺼져 있었던 시간도 포함해서 저장됩니다.',
-              style: TextStyle(fontSize: 14, height: 21 / 14, color: colors.textMuted),
+              style: TextStyle(
+                fontSize: 14,
+                height: 21 / 14,
+                color: colors.textMuted,
+              ),
             ),
             const SizedBox(height: 20),
-            Row(children: [
-              Expanded(
-                child: DialogButton(
-                  label: '계속 집중',
-                  onTap: () => Navigator.of(ctx).pop(false),
-                  background: colors.primarySoft,
-                  foreground: colors.primaryDark,
+            Row(
+              children: [
+                Expanded(
+                  child: DialogButton(
+                    label: '계속 집중',
+                    onTap: () => Navigator.of(ctx).pop(false),
+                    background: colors.primarySoft,
+                    foreground: colors.primaryDark,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: DialogButton(
-                  label: '종료하기',
-                  onTap: () => Navigator.of(ctx).pop(true),
-                  background: colors.primary,
-                  foreground: colors.onPrimary,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DialogButton(
+                    label: '종료하기',
+                    onTap: () => Navigator.of(ctx).pop(true),
+                    background: colors.primary,
+                    foreground: colors.onPrimary,
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ],
         );
       },
@@ -326,41 +363,59 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
-    final c = context.colors;
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
 
     final isTimer = _mode == FocusMode.timer && _targetMs != null;
     final maxMs = isTimer ? _targetMs! : 2 * 60 * 60 * 1000;
     final progress = (_elapsedMs / maxMs).clamp(0.0, 1.0);
-    final display = isTimer ? (_targetMs! - _elapsedMs).clamp(0, _targetMs!) : _elapsedMs;
+    final display = isTimer
+        ? (_targetMs! - _elapsedMs).clamp(0, _targetMs!)
+        : _elapsedMs;
     final subject = _subjectName ?? '';
     final camera = _ready && timelapseSupported && _startTime != null;
 
     // Ring fallback: shown when there's no camera (or while it starts/rests).
     final ring = Center(
       child: SizedBox(
-        width: rs(200),
-        height: rs(200),
+        width: scaled(200),
+        height: scaled(200),
         child: CustomPaint(
           painter: RingPainter(
             progress: progress,
             track: Colors.white.withValues(alpha: 0.12),
-            color: c.secondary,
-            strokeWidth: rs(8),
-            radius: rs(90),
+            color: colors.secondary,
+            strokeWidth: scaled(8),
+            radius: scaled(90),
           ),
         ),
       ),
     );
 
     Widget tag(String text, IconData icon, Color bg, Color fg) => Container(
-      padding: EdgeInsets.symmetric(horizontal: rs(11), vertical: rs(7)),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: rs(15), color: fg),
-        SizedBox(width: rs(4)),
-        Text(text, style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w800, color: fg)),
-      ]),
+      padding: EdgeInsets.symmetric(
+        horizontal: scaled(11),
+        vertical: scaled(7),
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: scaled(15), color: fg),
+          SizedBox(width: scaled(4)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: scaled(12),
+              fontWeight: FontWeight.w800,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
     );
 
     final (you, ghost) = ghostDayNow(_past, _elapsedMs);
@@ -375,7 +430,8 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
 
     final est = _contract?.estimatedMs ?? 0;
     final rightLines = <String>[
-      if (isTimer) '${formatHmCoarse(_targetMs!)} 중 ${formatHmCoarse(_elapsedMs)}',
+      if (isTimer)
+        '${formatHmCoarse(_targetMs!)} 중 ${formatHmCoarse(_elapsedMs)}',
       if (_contract != null)
         _contract!.targetCount != null
             ? '학습 계약 · ${_contract!.targetCount}${_contract!.unit ?? ''}'
@@ -386,10 +442,15 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
     return PopScope(
       canPop: false, // the session keeps running; leave via "세션 종료"
       child: Scaffold(
-        backgroundColor: c.bg,
+        backgroundColor: colors.bg,
         body: SafeArea(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(rs(20), rs(8), rs(20), rs(16)),
+            padding: EdgeInsets.fromLTRB(
+              scaled(20),
+              scaled(8),
+              scaled(20),
+              scaled(16),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -398,10 +459,14 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                       ? TimelapseStatusPill(sessionId: _sessionId)
                       : Text(
                           isTimer ? '타이머' : '집중 모드',
-                          style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: c.textFaint),
+                          style: TextStyle(
+                            fontSize: scaled(13),
+                            fontWeight: FontWeight.w700,
+                            color: colors.textFaint,
+                          ),
                         ),
                 ),
-                SizedBox(height: rs(14)),
+                SizedBox(height: scaled(14)),
                 Expanded(
                   child: camera
                       ? FocusCameraView(
@@ -409,20 +474,30 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                           fallback: ring,
                           topRight: ghostText == null
                               ? null
-                              : tag(ghostText, Icons.directions_run_rounded, c.secondary, c.onSecondary),
+                              : tag(
+                                  ghostText,
+                                  Icons.directions_run_rounded,
+                                  colors.secondary,
+                                  colors.onSecondary,
+                                ),
                           bottomLeft: subject.isEmpty
                               ? null
-                              : tag(subject, Icons.menu_book_rounded, c.tintStrong, c.ink),
+                              : tag(
+                                  subject,
+                                  Icons.menu_book_rounded,
+                                  colors.tintStrong,
+                                  colors.ink,
+                                ),
                         )
                       : Container(
                           decoration: BoxDecoration(
-                            color: c.surface,
+                            color: colors.surface,
                             borderRadius: BorderRadius.circular(kSharp),
                           ),
                           child: ring,
                         ),
                 ),
-                SizedBox(height: rs(18)),
+                SizedBox(height: scaled(18)),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -430,17 +505,25 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(isTimer ? '남은 시간' : '집중 시간',
-                              style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: c.textFaint)),
+                          Text(
+                            isTimer ? '남은 시간' : '집중 시간',
+                            style: TextStyle(
+                              fontSize: scaled(13),
+                              fontWeight: FontWeight.w700,
+                              color: colors.textFaint,
+                            ),
+                          ),
                           Text(
                             _ready ? _formatElapsed(display) : '00:00',
                             style: TextStyle(
-                              fontSize: rs(52).clamp(0, 60),
+                              fontSize: scaled(52).clamp(0, 60),
                               fontWeight: FontWeight.w800,
                               letterSpacing: -2,
                               height: 1.05,
-                              color: c.text,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: colors.text,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -451,47 +534,81 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
                       children: [
                         for (final l in rightLines)
                           Padding(
-                            padding: EdgeInsets.only(top: rs(2)),
-                            child: Text(l,
-                                style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w700, color: c.textFaint)),
+                            padding: EdgeInsets.only(top: scaled(2)),
+                            child: Text(
+                              l,
+                              style: TextStyle(
+                                fontSize: scaled(13),
+                                fontWeight: FontWeight.w700,
+                                color: colors.textFaint,
+                              ),
+                            ),
                           ),
                       ],
                     ),
                   ],
                 ),
-                SizedBox(height: rs(12)),
+                SizedBox(height: scaled(12)),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: SizedBox(
-                    height: rs(8),
-                    child: Stack(children: [
-                      Container(color: c.surface),
-                      AnimatedFractionallySizedBox(
-                        duration: const Duration(milliseconds: 900),
-                        widthFactor: isTimer ? progress : (est > 0 ? (_elapsedMs / est).clamp(0.0, 1.0) : progress),
-                        child: Container(color: c.secondary),
-                      ),
-                    ]),
+                    height: scaled(8),
+                    child: Stack(
+                      children: [
+                        Container(color: colors.surface),
+                        AnimatedFractionallySizedBox(
+                          duration: const Duration(milliseconds: 900),
+                          widthFactor: isTimer
+                              ? progress
+                              : (est > 0
+                                    ? (_elapsedMs / est).clamp(0.0, 1.0)
+                                    : progress),
+                          child: Container(color: colors.secondary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (!camera && _ready) ...[
-                  SizedBox(height: rs(12)),
-                  Center(child: _GhostPill(rs: rs, past: _past, elapsedMs: _elapsedMs)),
+                  SizedBox(height: scaled(12)),
+                  Center(
+                    child: _GhostPill(
+                      scaled: scaled,
+                      past: _past,
+                      elapsedMs: _elapsedMs,
+                    ),
+                  ),
                 ],
-                SizedBox(height: rs(18)),
+                SizedBox(height: scaled(18)),
                 Tap(
                   activeOpacity: 0.85,
                   onTap: _confirmEnd,
                   child: Container(
-                    height: rs(58),
+                    height: scaled(58),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.stop_rounded, color: Colors.white, size: rs(22)),
-                      SizedBox(width: rs(6)),
-                      Text('세션 종료',
-                          style: TextStyle(fontSize: rs(16), color: Colors.white, fontWeight: FontWeight.w800)),
-                    ]),
+                    decoration: BoxDecoration(
+                      color: colors.ink,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.stop_rounded,
+                          color: Colors.white,
+                          size: scaled(22),
+                        ),
+                        SizedBox(width: scaled(6)),
+                        Text(
+                          '세션 종료',
+                          style: TextStyle(
+                            fontSize: scaled(16),
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -505,10 +622,14 @@ class _FocusScreenState extends State<FocusScreen> with WidgetsBindingObserver {
 
 /// Live race against the same weekday last week, updated every second.
 class _GhostPill extends StatelessWidget {
-  final Rs rs;
+  final ScreenScale scaled;
   final List<Session> past;
   final int elapsedMs;
-  const _GhostPill({required this.rs, required this.past, required this.elapsedMs});
+  const _GhostPill({
+    required this.scaled,
+    required this.past,
+    required this.elapsedMs,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -522,14 +643,19 @@ class _GhostPill extends StatelessWidget {
     } else if (diff.abs() < 60000) {
       text = '과거의 나와 나란히 달리는 중';
     } else {
-      text = ahead ? '과거의 나보다 ${formatHmCoarse(diff)} 앞서는 중' : '과거의 나까지 ${formatHmCoarse(-diff)} 남았어요';
+      text = ahead
+          ? '과거의 나보다 ${formatHmCoarse(diff)} 앞서는 중'
+          : '과거의 나까지 ${formatHmCoarse(-diff)} 남았어요';
     }
     final accent = ahead ? colors.text : colors.primary;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       child: Container(
         key: ValueKey(text),
-        padding: EdgeInsets.symmetric(horizontal: rs(14), vertical: rs(8)),
+        padding: EdgeInsets.symmetric(
+          horizontal: scaled(14),
+          vertical: scaled(8),
+        ),
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.circular(999),
@@ -537,11 +663,19 @@ class _GhostPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon('ghost', size: rs(15), color: accent.withValues(alpha: 0.85)),
-            SizedBox(width: rs(6)),
+            AppIcon(
+              'ghost',
+              size: scaled(15),
+              color: accent.withValues(alpha: 0.85),
+            ),
+            SizedBox(width: scaled(6)),
             Text(
               text,
-              style: TextStyle(fontSize: rs(12), fontWeight: FontWeight.w600, color: accent.withValues(alpha: 0.85)),
+              style: TextStyle(
+                fontSize: scaled(12),
+                fontWeight: FontWeight.w600,
+                color: accent.withValues(alpha: 0.85),
+              ),
             ),
           ],
         ),
@@ -554,41 +688,71 @@ class _TimerDoneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     Widget chip(String label, int ms) => Expanded(
-          child: Tap(
-            activeOpacity: 0.85,
-            onTap: () => Navigator.of(context).pop(ms),
-            child: Container(
-              padding: EdgeInsets.symmetric(vertical: rs(12)),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: colors.primarySoft, borderRadius: BorderRadius.circular(kSharp)),
-              child: Text(label,
-                  style: TextStyle(fontSize: rs(13), fontWeight: FontWeight.w800, color: colors.primaryDark)),
+      child: Tap(
+        activeOpacity: 0.85,
+        onTap: () => Navigator.of(context).pop(ms),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: scaled(12)),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colors.primarySoft,
+            borderRadius: BorderRadius.circular(kSharp),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: scaled(13),
+              fontWeight: FontWeight.w800,
+              color: colors.primaryDark,
             ),
           ),
-        );
+        ),
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: rs(64),
-          height: rs(64),
-          margin: EdgeInsets.only(bottom: rs(16)),
-          decoration: BoxDecoration(color: colors.primarySoft, shape: BoxShape.circle),
+          width: scaled(64),
+          height: scaled(64),
+          margin: EdgeInsets.only(bottom: scaled(16)),
+          decoration: BoxDecoration(
+            color: colors.primarySoft,
+            shape: BoxShape.circle,
+          ),
           alignment: Alignment.center,
-          child: AppIcon('time', size: rs(28), color: colors.primary),
+          child: AppIcon('time', size: scaled(28), color: colors.primary),
         ),
-        Text('타이머가 끝났어요!',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: rs(20), fontWeight: FontWeight.w800, color: colors.text)),
-        SizedBox(height: rs(8)),
-        Text('설정한 시간을 모두 채웠어요.\n세션을 종료할까요, 아니면 조금 더 집중할까요?',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: rs(14), height: 21 / 14, color: colors.textMuted)),
-        SizedBox(height: rs(20)),
-        Row(children: [chip('+5분', 5 * 60 * 1000), SizedBox(width: rs(8)), chip('+10분', 10 * 60 * 1000)]),
-        SizedBox(height: rs(14)),
+        Text(
+          '타이머가 끝났어요!',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: scaled(20),
+            fontWeight: FontWeight.w800,
+            color: colors.text,
+          ),
+        ),
+        SizedBox(height: scaled(8)),
+        Text(
+          '설정한 시간을 모두 채웠어요.\n세션을 종료할까요, 아니면 조금 더 집중할까요?',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: scaled(14),
+            height: 21 / 14,
+            color: colors.textMuted,
+          ),
+        ),
+        SizedBox(height: scaled(20)),
+        Row(
+          children: [
+            chip('+5분', 5 * 60 * 1000),
+            SizedBox(width: scaled(8)),
+            chip('+10분', 10 * 60 * 1000),
+          ],
+        ),
+        SizedBox(height: scaled(14)),
         SizedBox(
           width: double.infinity,
           child: DialogButton(

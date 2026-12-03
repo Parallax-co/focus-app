@@ -27,7 +27,7 @@ class _GoalSheetState extends State<_GoalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final colors = context.colors;
     Widget stepBtn(IconData icon, int delta) => Tap(
       onTap: () => _set(_ms + delta),
       child: Container(
@@ -37,7 +37,7 @@ class _GoalSheetState extends State<_GoalSheet> {
           color: Colors.white.withValues(alpha: 0.7),
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 26, color: c.onSecondary),
+        child: Icon(icon, size: 26, color: colors.onSecondary),
       ),
     );
 
@@ -47,18 +47,26 @@ class _GoalSheetState extends State<_GoalSheet> {
       children: [
         Text(
           '하루 목표',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.text),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: colors.text,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
           '매일 채우고 싶은 집중 시간을 정해요',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textFaint),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: colors.textFaint,
+          ),
         ),
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: c.secondary,
+            color: colors.secondary,
             borderRadius: BorderRadius.circular(kSharp),
           ),
           child: Row(
@@ -73,7 +81,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                         fontSize: 40,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1.2,
-                        color: c.onSecondary,
+                        color: colors.onSecondary,
                       ),
                     ),
                     Text(
@@ -81,7 +89,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: c.onSecondary.withValues(alpha: 0.6),
+                        color: colors.onSecondary.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -103,7 +111,9 @@ class _GoalSheetState extends State<_GoalSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _ms == h * 3600000 ? c.primary : c.surface,
+                      color: _ms == h * 3600000
+                          ? colors.primary
+                          : colors.surface,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -111,7 +121,9 @@ class _GoalSheetState extends State<_GoalSheet> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: _ms == h * 3600000 ? c.onPrimary : c.text,
+                        color: _ms == h * 3600000
+                            ? colors.onPrimary
+                            : colors.text,
                       ),
                     ),
                   ),
@@ -123,11 +135,15 @@ class _GoalSheetState extends State<_GoalSheet> {
         const SizedBox(height: 16),
         Row(
           children: [
-            Icon(Icons.info_outline_rounded, size: 16, color: c.textFaint),
+            Icon(Icons.info_outline_rounded, size: 16, color: colors.textFaint),
             const SizedBox(width: 6),
             Text(
               '연속 기록은 목표를 채운 날에만 이어져요.',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textFaint),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.textFaint,
+              ),
             ),
           ],
         ),
@@ -147,7 +163,7 @@ class _GoalSheetState extends State<_GoalSheet> {
             height: 56,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: c.primary,
+              color: colors.primary,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -155,7 +171,7 @@ class _GoalSheetState extends State<_GoalSheet> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: c.onPrimary,
+                color: colors.onPrimary,
               ),
             ),
           ),

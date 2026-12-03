@@ -45,21 +45,24 @@ class Session {
   DateTime get start => DateTime.fromMillisecondsSinceEpoch(startTime);
 
   factory Session.fromMap(String id, Map<String, dynamic> d) => Session(
-        id: id,
-        startTime: _asInt(d['startTime']),
-        durationMs: _asInt(d['durationMs']),
-        subject: d['subject'] as String?,
-        noteText: d['noteText'] as String?,
-        aiSummary: d['aiSummary'] as String?,
-        photoUri: d['photoUri'] as String?,
-        photoUris: (d['photoUris'] as List?)?.whereType<String>().toList() ?? const [],
-        isPublic: d['isPublic'] == true,
-        createdAt: d['createdAt'] == null ? null : _asInt(d['createdAt']),
-        updatedAt: d['updatedAt'] == null ? null : _asInt(d['updatedAt']),
-        contract: d['contract'] is Map
-            ? LearningContract.fromMap(Map<String, dynamic>.from(d['contract'] as Map))
-            : null,
-      );
+    id: id,
+    startTime: _asInt(d['startTime']),
+    durationMs: _asInt(d['durationMs']),
+    subject: d['subject'] as String?,
+    noteText: d['noteText'] as String?,
+    aiSummary: d['aiSummary'] as String?,
+    photoUri: d['photoUri'] as String?,
+    photoUris:
+        (d['photoUris'] as List?)?.whereType<String>().toList() ?? const [],
+    isPublic: d['isPublic'] == true,
+    createdAt: d['createdAt'] == null ? null : _asInt(d['createdAt']),
+    updatedAt: d['updatedAt'] == null ? null : _asInt(d['updatedAt']),
+    contract: d['contract'] is Map
+        ? LearningContract.fromMap(
+            Map<String, dynamic>.from(d['contract'] as Map),
+          )
+        : null,
+  );
 }
 
 /// 학습 계약: what the student commits to before a session, and how it went.
@@ -88,28 +91,31 @@ class LearningContract {
   bool get evaluated => fulfillment != null;
   bool get fulfilled => (fulfillment ?? 0) >= 100;
 
-  LearningContract evaluate({int? completedCount, required int fulfillment, int? focusRating}) =>
-      LearningContract(
-        objective: objective,
-        subject: subject,
-        targetCount: targetCount,
-        unit: unit,
-        estimatedMs: estimatedMs,
-        completedCount: completedCount,
-        fulfillment: fulfillment.clamp(0, 100),
-        focusRating: focusRating,
-      );
+  LearningContract evaluate({
+    int? completedCount,
+    required int fulfillment,
+    int? focusRating,
+  }) => LearningContract(
+    objective: objective,
+    subject: subject,
+    targetCount: targetCount,
+    unit: unit,
+    estimatedMs: estimatedMs,
+    completedCount: completedCount,
+    fulfillment: fulfillment.clamp(0, 100),
+    focusRating: focusRating,
+  );
 
   Map<String, dynamic> toMap() => {
-        'objective': objective,
-        if (subject != null && subject!.isNotEmpty) 'subject': subject,
-        if (targetCount != null) 'targetCount': targetCount,
-        if (unit != null) 'unit': unit,
-        if (estimatedMs != null) 'estimatedMs': estimatedMs,
-        if (completedCount != null) 'completedCount': completedCount,
-        if (fulfillment != null) 'fulfillment': fulfillment,
-        if (focusRating != null) 'focusRating': focusRating,
-      };
+    'objective': objective,
+    if (subject != null && subject!.isNotEmpty) 'subject': subject,
+    if (targetCount != null) 'targetCount': targetCount,
+    if (unit != null) 'unit': unit,
+    if (estimatedMs != null) 'estimatedMs': estimatedMs,
+    if (completedCount != null) 'completedCount': completedCount,
+    if (fulfillment != null) 'fulfillment': fulfillment,
+    if (focusRating != null) 'focusRating': focusRating,
+  };
 
   factory LearningContract.fromMap(Map<String, dynamic> d) {
     int? n(String k) => d[k] == null ? null : _asInt(d[k]);
@@ -129,7 +135,9 @@ class LearningContract {
 int _asInt(dynamic v) {
   if (v is int) return v;
   if (v is num) return v.toInt();
-  if (v is String) return DateTime.tryParse(v)?.millisecondsSinceEpoch ?? int.tryParse(v) ?? 0;
+  if (v is String) {
+    return DateTime.tryParse(v)?.millisecondsSinceEpoch ?? int.tryParse(v) ?? 0;
+  }
   if (v is Timestamp) return v.millisecondsSinceEpoch;
   return 0;
 }
@@ -149,16 +157,18 @@ class QuizAttemptQuestion {
   });
 
   Map<String, dynamic> toMap() => {
-        'question': question,
-        if (options.isNotEmpty) 'options': options,
-        'answer': answer,
-        'explanation': explanation,
-        'userAnswer': userAnswer,
-      };
+    'question': question,
+    if (options.isNotEmpty) 'options': options,
+    'answer': answer,
+    'explanation': explanation,
+    'userAnswer': userAnswer,
+  };
 
-  factory QuizAttemptQuestion.fromMap(Map<String, dynamic> d) => QuizAttemptQuestion(
+  factory QuizAttemptQuestion.fromMap(Map<String, dynamic> d) =>
+      QuizAttemptQuestion(
         question: d['question'] as String? ?? '',
-        options: (d['options'] as List?)?.whereType<String>().toList() ?? const [],
+        options:
+            (d['options'] as List?)?.whereType<String>().toList() ?? const [],
         answer: d['answer'] as String? ?? '',
         explanation: d['explanation'] as String? ?? '',
         userAnswer: d['userAnswer'] as String? ?? '',
@@ -191,21 +201,24 @@ class QuizAttempt {
   });
 
   factory QuizAttempt.fromMap(String id, Map<String, dynamic> d) => QuizAttempt(
-        id: id,
-        sessionId: d['sessionId'] as String? ?? '',
-        subject: d['subject'] as String? ?? '기타',
-        score: _asInt(d['score']),
-        total: _asInt(d['total']),
-        percentage: _asInt(d['percentage']),
-        takenAt: _asInt(d['takenAt']),
-        questions: (d['questions'] as List?)
-                ?.whereType<Map>()
-                .map((m) => QuizAttemptQuestion.fromMap(Map<String, dynamic>.from(m)))
-                .toList() ??
-            const [],
-        difficulty: d['difficulty'] as String? ?? 'medium',
-        timerSeconds: _asInt(d['timerSeconds']),
-      );
+    id: id,
+    sessionId: d['sessionId'] as String? ?? '',
+    subject: d['subject'] as String? ?? '기타',
+    score: _asInt(d['score']),
+    total: _asInt(d['total']),
+    percentage: _asInt(d['percentage']),
+    takenAt: _asInt(d['takenAt']),
+    questions:
+        (d['questions'] as List?)
+            ?.whereType<Map>()
+            .map(
+              (m) => QuizAttemptQuestion.fromMap(Map<String, dynamic>.from(m)),
+            )
+            .toList() ??
+        const [],
+    difficulty: d['difficulty'] as String? ?? 'medium',
+    timerSeconds: _asInt(d['timerSeconds']),
+  );
 }
 
 FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -248,10 +261,12 @@ Future<void> saveSession({
   if (isPublic != null) data['isPublic'] = isPublic;
   if (contract != null) data['contract'] = contract.toMap();
   try {
-    await _db.collection('users').doc(uid).collection('sessions').doc(id).set(
-          data,
-          SetOptions(merge: true),
-        );
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('sessions')
+        .doc(id)
+        .set(data, SetOptions(merge: true));
   } catch (e) {
     debugPrint('saveSession error: $e');
   }
@@ -262,10 +277,15 @@ Future<void> saveContract(String sessionId, LearningContract contract) async {
   final uid = _uid;
   if (uid == null) return;
   try {
-    await _db.collection('users').doc(uid).collection('sessions').doc(sessionId).set(
-      {'contract': contract.toMap(), 'updatedAt': DateTime.now().millisecondsSinceEpoch},
-      SetOptions(merge: true),
-    );
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('sessions')
+        .doc(sessionId)
+        .set({
+          'contract': contract.toMap(),
+          'updatedAt': DateTime.now().millisecondsSinceEpoch,
+        }, SetOptions(merge: true));
   } catch (e) {
     debugPrint('saveContract error: $e');
   }
@@ -292,7 +312,12 @@ Future<void> deleteSession(String sessionId) async {
   final uid = _uid;
   if (uid == null) return;
   try {
-    await _db.collection('users').doc(uid).collection('sessions').doc(sessionId).delete();
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('sessions')
+        .doc(sessionId)
+        .delete();
   } catch (e) {
     debugPrint('deleteSession error: $e');
   }
@@ -304,17 +329,22 @@ Future<void> saveQuizAttempt(QuizAttempt a) async {
   final uid = _uid;
   if (uid == null) return;
   try {
-    await _db.collection('users').doc(uid).collection('quizAttempts').doc(a.id).set({
-      'sessionId': a.sessionId,
-      'subject': a.subject,
-      'score': a.score,
-      'total': a.total,
-      'percentage': a.percentage,
-      'takenAt': a.takenAt,
-      'questions': a.questions.map((q) => q.toMap()).toList(),
-      'difficulty': a.difficulty,
-      'timerSeconds': a.timerSeconds,
-    });
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('quizAttempts')
+        .doc(a.id)
+        .set({
+          'sessionId': a.sessionId,
+          'subject': a.subject,
+          'score': a.score,
+          'total': a.total,
+          'percentage': a.percentage,
+          'takenAt': a.takenAt,
+          'questions': a.questions.map((q) => q.toMap()).toList(),
+          'difficulty': a.difficulty,
+          'timerSeconds': a.timerSeconds,
+        });
   } catch (e) {
     debugPrint('saveQuizAttempt error: $e');
   }

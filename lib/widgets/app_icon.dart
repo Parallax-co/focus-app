@@ -4,10 +4,14 @@
 import 'package:flutter/material.dart';
 
 String _normalize(String name) {
-  var n = name;
-  if (n.endsWith('-outline')) n = n.substring(0, n.length - 8);
-  if (n.endsWith('-o')) n = n.substring(0, n.length - 2);
-  return n;
+  var iconName = name;
+  if (iconName.endsWith('-outline')) {
+    iconName = iconName.substring(0, iconName.length - 8);
+  }
+  if (iconName.endsWith('-o')) {
+    iconName = iconName.substring(0, iconName.length - 2);
+  }
+  return iconName;
 }
 
 const Map<String, IconData> _icons = {
@@ -85,11 +89,17 @@ class AppIcon extends StatelessWidget {
   final String name;
   final double size;
   final Color color;
-  const AppIcon(this.name, {super.key, this.size = 24, this.color = const Color(0xFF0F1B33)});
+  const AppIcon(
+    this.name, {
+    super.key,
+    this.size = 24,
+    this.color = const Color(0xFF0F1B33),
+  });
 
   @override
   Widget build(BuildContext context) {
-    final icon = _icons[name] ?? _icons[_normalize(name)] ?? Icons.error_outline_rounded;
+    final icon =
+        _icons[name] ?? _icons[_normalize(name)] ?? Icons.error_outline_rounded;
     return Icon(icon, size: size, color: color);
   }
 }

@@ -65,7 +65,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
     _disposed = true;
     _toastTimer?.cancel();
     // Never leave the tab bar hidden for other screens.
-    WidgetsBinding.instance.addPostFrameCallback((_) => hideTabBar.value = false);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => hideTabBar.value = false,
+    );
     super.dispose();
   }
 
@@ -88,7 +90,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
         });
       }
       // Save even if the user already navigated away.
-      final uploaded = a.photoUris.isEmpty ? <String>[] : await uploadPhotos(a.photoUris);
+      final uploaded = a.photoUris.isEmpty
+          ? <String>[]
+          : await uploadPhotos(a.photoUris);
       await saveSession(
         id: a.sessionId,
         startTime: a.startTime,
@@ -100,7 +104,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
         isPublic: a.isPublic,
       );
       if (!_disposed) _showToast();
-      syncMyLeaderboardEntry().catchError((e) => debugPrint('leaderboard sync failed: $e'));
+      syncMyLeaderboardEntry().catchError(
+        (e) => debugPrint('leaderboard sync failed: $e'),
+      );
     } catch (e) {
       if (!_disposed) {
         setState(() {
@@ -128,169 +134,323 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     final width = MediaQuery.sizeOf(context).width;
-    final gap = rs(10);
-    final tile = ((width - rs(24) * 2 - gap * 2) / 3).floorToDouble();
+    final gap = scaled(10);
+    final tile = ((width - scaled(24) * 2 - gap * 2) / 3).floorToDouble();
     final start = DateTime.fromMillisecondsSinceEpoch(a.startTime);
-    final label = TextStyle(fontSize: rs(11), color: colors.textFaint, fontWeight: FontWeight.w600);
+    final label = TextStyle(
+      fontSize: scaled(11),
+      color: colors.textFaint,
+      fontWeight: FontWeight.w600,
+    );
 
     Widget stat(String l, String v) => Expanded(
-          child: Container(
-            padding: EdgeInsets.all(rs(18)),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l, style: label),
-              SizedBox(height: rs(6)),
-              Text(v,
-                  style: TextStyle(fontSize: rs(20).clamp(0, 26), fontWeight: FontWeight.bold, color: colors.text)),
-            ]),
-          ),
-        );
-
-    Widget bottomBtn({required bool primary, required String icon, required String text, required VoidCallback onTap}) =>
-        Expanded(
-          child: Tap(
-            activeOpacity: 0.85,
-            onTap: onTap,
-            child: Container(
-              padding: EdgeInsets.all(rs(18)),
-              decoration: BoxDecoration(
-                color: primary ? colors.primary : colors.surface,
-                borderRadius: BorderRadius.circular(kSharp),
+      child: Container(
+        padding: EdgeInsets.all(scaled(18)),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(kSharp),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l, style: label),
+            SizedBox(height: scaled(6)),
+            OneLineText(
+              v,
+              alignment: Alignment.centerLeft,
+              style: TextStyle(
+                fontSize: scaled(20).clamp(0, 26),
+                fontWeight: FontWeight.bold,
+                color: colors.text,
               ),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                AppIcon(icon, size: rs(16), color: primary ? colors.onPrimary : colors.text),
-                SizedBox(width: rs(8)),
-                Text(text,
-                    style: TextStyle(
-                        color: primary ? colors.onPrimary : colors.text,
-                        fontWeight: FontWeight.w700,
-                        fontSize: rs(14))),
-              ]),
             ),
+          ],
+        ),
+      ),
+    );
+
+    Widget bottomBtn({
+      required bool primary,
+      required String icon,
+      required String text,
+      required VoidCallback onTap,
+    }) => Expanded(
+      child: Tap(
+        activeOpacity: 0.85,
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.all(scaled(18)),
+          decoration: BoxDecoration(
+            color: primary ? colors.primary : colors.surface,
+            borderRadius: BorderRadius.circular(kSharp),
           ),
-        );
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon(
+                icon,
+                size: scaled(16),
+                color: primary ? colors.onPrimary : colors.text,
+              ),
+              SizedBox(width: scaled(8)),
+              Text(
+                text,
+                style: TextStyle(
+                  color: primary ? colors.onPrimary : colors.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: scaled(14),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
     return Scaffold(
-      backgroundColor: colors.pageBg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: false,
-        child: Stack(children: [
-          SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(120)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: EdgeInsets.only(top: rs(24), bottom: rs(28)),
-                child: Column(children: [
-                  Container(
-                    width: rs(80),
-                    height: rs(80),
-                    margin: EdgeInsets.only(bottom: rs(18)),
-                    decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: AppIcon('sparkles', size: rs(32), color: colors.onPrimary),
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                scaled(24),
+                0,
+                scaled(24),
+                scaled(120),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: scaled(24),
+                      bottom: scaled(28),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: scaled(80),
+                          height: scaled(80),
+                          margin: EdgeInsets.only(bottom: scaled(18)),
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: AppIcon(
+                            'sparkles',
+                            size: scaled(32),
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                        Text(
+                          '정리 완료!',
+                          style: TextStyle(
+                            fontSize: scaled(26).clamp(0, 32),
+                            fontWeight: FontWeight.bold,
+                            color: colors.text,
+                          ),
+                        ),
+                        SizedBox(height: scaled(6)),
+                        Text(
+                          '오늘의 학습을 깔끔하게 정리했어요',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: scaled(14),
+                            color: colors.textMuted,
+                            height: 22 / 14,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text('정리 완료!',
-                      style: TextStyle(fontSize: rs(26).clamp(0, 32), fontWeight: FontWeight.bold, color: colors.text)),
-                  SizedBox(height: rs(6)),
-                  Text('오늘의 학습을 깔끔하게 정리했어요',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: rs(14), color: colors.textMuted, height: 22 / 14)),
-                ]),
-              ),
-              Row(children: [
-                stat('집중 시간', formatMs(a.durationMs)),
-                SizedBox(width: rs(12)),
-                stat('날짜', formatKDate(start)),
-              ]),
-              SizedBox(height: rs(24)),
-              if (a.photoUris.isNotEmpty) ...[
-                Text('첨부 사진 (${a.photoUris.length})', style: label),
-                SizedBox(height: rs(8)),
-                Wrap(spacing: gap, runSpacing: gap, children: [
-                  for (final uri in a.photoUris)
-                    GestureDetector(
-                      onTap: () => showPhotoPreview(context, uri),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(kSharp),
-                        child: SizedBox(width: tile, height: tile, child: PhotoImage(uri)),
+                  Row(
+                    children: [
+                      stat('집중 시간', formatMs(a.durationMs)),
+                      SizedBox(width: scaled(12)),
+                      stat('날짜', formatKDate(start)),
+                    ],
+                  ),
+                  SizedBox(height: scaled(24)),
+                  if (a.photoUris.isNotEmpty) ...[
+                    Text('첨부 사진 (${a.photoUris.length})', style: label),
+                    SizedBox(height: scaled(8)),
+                    Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final uri in a.photoUris)
+                          GestureDetector(
+                            onTap: () => showPhotoPreview(context, uri),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(kSharp),
+                              child: SizedBox(
+                                width: tile,
+                                height: tile,
+                                child: PhotoImage(uri),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: scaled(20)),
+                  ],
+                  Text('작성한 노트', style: label),
+                  SizedBox(height: scaled(8)),
+                  Container(
+                    padding: EdgeInsets.all(scaled(16)),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(kSharp),
+                    ),
+                    child: Text(
+                      a.noteText.isEmpty ? '작성된 노트가 없습니다.' : a.noteText,
+                      style: TextStyle(
+                        fontSize: scaled(14),
+                        color: colors.text,
+                        height: 22 / 14,
                       ),
                     ),
-                ]),
-                SizedBox(height: rs(20)),
-              ],
-              Text('작성한 노트', style: label),
-              SizedBox(height: rs(8)),
-              Container(
-                padding: EdgeInsets.all(rs(16)),
-                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(kSharp)),
-                child: Text(a.noteText.isEmpty ? '작성된 노트가 없습니다.' : a.noteText,
-                    style: TextStyle(fontSize: rs(14), color: colors.text, height: 22 / 14)),
-              ),
-              SizedBox(height: rs(20)),
-              Text('AI 요약', style: label),
-              SizedBox(height: rs(8)),
-              Container(
-                padding: EdgeInsets.all(rs(16)),
-                decoration: BoxDecoration(color: colors.surfaceAlt, borderRadius: BorderRadius.circular(kSharp)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    AppIcon('sparkles', size: rs(13), color: colors.primary),
-                    SizedBox(width: rs(6)),
-                    Text('Study Summary',
-                        style: TextStyle(fontSize: rs(12), color: colors.primary, fontWeight: FontWeight.bold)),
-                  ]),
-                  SizedBox(height: rs(10)),
-                  if (_loading)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: rs(20)),
-                      child: Center(
-                        child: Column(children: [
-                          SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.4, color: colors.primary),
-                          ),
-                          SizedBox(height: rs(10)),
+                  ),
+                  SizedBox(height: scaled(20)),
+                  Text('AI 요약', style: label),
+                  SizedBox(height: scaled(8)),
+                  Container(
+                    padding: EdgeInsets.all(scaled(16)),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(kSharp),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            AppIcon(
+                              'sparkles',
+                              size: scaled(13),
+                              color: colors.primary,
+                            ),
+                            SizedBox(width: scaled(6)),
+                            Text(
+                              'Study Summary',
+                              style: TextStyle(
+                                fontSize: scaled(12),
+                                color: colors.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: scaled(10)),
+                        if (_loading)
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: scaled(20)),
+                            child: Center(
+                              child: Column(
+                                children: [
+                                  SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                  SizedBox(height: scaled(10)),
+                                  Text(
+                                    a.photoUris.isNotEmpty
+                                        ? '사진 ${a.photoUris.length}장과 노트를 분석하는 중...'
+                                        : '노트를 분석하는 중...',
+                                    style: TextStyle(
+                                      fontSize: scaled(13),
+                                      color: colors.textFaint,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (_error != null) ...[
                           Text(
-                            a.photoUris.isNotEmpty ? '사진 ${a.photoUris.length}장과 노트를 분석하는 중...' : '노트를 분석하는 중...',
-                            style: TextStyle(fontSize: rs(13), color: colors.textFaint),
+                            '요약 생성 실패:',
+                            style: TextStyle(
+                              fontSize: scaled(13),
+                              color: colors.danger,
+                            ),
                           ),
-                        ]),
-                      ),
-                    )
-                  else if (_error != null) ...[
-                    Text('요약 생성 실패:', style: TextStyle(fontSize: rs(13), color: colors.danger)),
-                    Text(_error!, style: TextStyle(fontSize: rs(13), color: colors.danger)),
-                    SizedBox(height: rs(10)),
-                    Tap(
-                      onTap: _run,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        AppIcon('refresh-outline', size: rs(14), color: colors.primary),
-                        SizedBox(width: rs(4)),
-                        Text('다시 시도',
-                            style: TextStyle(fontSize: rs(12), color: colors.primary, fontWeight: FontWeight.w600)),
-                      ]),
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              fontSize: scaled(13),
+                              color: colors.danger,
+                            ),
+                          ),
+                          SizedBox(height: scaled(10)),
+                          Tap(
+                            onTap: _run,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppIcon(
+                                  'refresh-outline',
+                                  size: scaled(14),
+                                  color: colors.primary,
+                                ),
+                                SizedBox(width: scaled(4)),
+                                Text(
+                                  '다시 시도',
+                                  style: TextStyle(
+                                    fontSize: scaled(12),
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else
+                          SelectableText(
+                            _summary,
+                            style: TextStyle(
+                              fontSize: scaled(13),
+                              color: colors.textMuted,
+                              height: 22 / 13,
+                            ),
+                          ),
+                      ],
                     ),
-                  ] else
-                    SelectableText(_summary,
-                        style: TextStyle(fontSize: rs(13), color: colors.textMuted, height: 22 / 13)),
-                ]),
+                  ),
+                  SizedBox(height: scaled(28)),
+                  if (!_loading)
+                    Row(
+                      children: [
+                        bottomBtn(
+                          primary: false,
+                          icon: 'home-outline',
+                          text: '홈',
+                          onTap: () => context.go('/'),
+                        ),
+                        SizedBox(width: scaled(10)),
+                        bottomBtn(
+                          primary: true,
+                          icon: 'time-outline',
+                          text: '학습 기록 보기',
+                          onTap: () => context.go('/history'),
+                        ),
+                      ],
+                    ),
+                ],
               ),
-              SizedBox(height: rs(28)),
-              if (!_loading)
-                Row(children: [
-                  bottomBtn(primary: false, icon: 'home-outline', text: '홈', onTap: () => context.go('/')),
-                  SizedBox(width: rs(10)),
-                  bottomBtn(
-                      primary: true, icon: 'time-outline', text: '학습 기록 보기', onTap: () => context.go('/history')),
-                ]),
-            ]),
-          ),
-          _SaveToast(visible: _toast, onDiscard: _discard),
-        ]),
+            ),
+            _SaveToast(visible: _toast, onDiscard: _discard),
+          ],
+        ),
       ),
     );
   }
@@ -303,57 +463,98 @@ class _SaveToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     return AnimatedPositioned(
       duration: Duration(milliseconds: visible ? 400 : 250),
       curve: visible ? Curves.easeOutBack : Curves.easeIn,
       top: visible ? 10 : -120,
-      left: rs(16),
-      right: rs(16),
+      left: scaled(16),
+      right: scaled(16),
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
         opacity: visible ? 1 : 0,
         child: IgnorePointer(
           ignoring: !visible,
           child: Container(
-            padding: EdgeInsets.symmetric(vertical: rs(14), horizontal: rs(18)),
+            padding: EdgeInsets.symmetric(
+              vertical: scaled(14),
+              horizontal: scaled(18),
+            ),
             decoration: BoxDecoration(
               color: const Color(0xFF1B2333),
               borderRadius: BorderRadius.circular(kSharp),
-              boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
-            ),
-            child: Row(children: [
-              Container(
-                padding: EdgeInsets.all(rs(7)),
-                decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(rs(10))),
-                child: AppIcon('checkmark', size: rs(14), color: Colors.white),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('기록에 저장됐어요',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: rs(13))),
-                  const SizedBox(height: 1),
-                  Text('저장하지 않으려면 삭제하세요',
-                      style: TextStyle(color: const Color(0xFFAAAAAA), fontSize: rs(11))),
-                ]),
-              ),
-              const SizedBox(width: 10),
-              Tap(
-                activeOpacity: 0.75,
-                onTap: onDiscard,
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: rs(7), horizontal: rs(12)),
-                  decoration: BoxDecoration(
-                    color: const Color.fromRGBO(255, 255, 255, 0.1),
-                    borderRadius: BorderRadius.circular(rs(10)),
-                  ),
-                  child: Text('삭제',
-                      style: TextStyle(color: colors.danger, fontWeight: FontWeight.w700, fontSize: rs(12))),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x40000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
                 ),
-              ),
-            ]),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(scaled(7)),
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(scaled(10)),
+                  ),
+                  child: AppIcon(
+                    'checkmark',
+                    size: scaled(14),
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '기록에 저장됐어요',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: scaled(13),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '저장하지 않으려면 삭제하세요',
+                        style: TextStyle(
+                          color: const Color(0xFFAAAAAA),
+                          fontSize: scaled(11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Tap(
+                  activeOpacity: 0.75,
+                  onTap: onDiscard,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      vertical: scaled(7),
+                      horizontal: scaled(12),
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color.fromRGBO(255, 255, 255, 0.1),
+                      borderRadius: BorderRadius.circular(scaled(10)),
+                    ),
+                    child: Text(
+                      '삭제',
+                      style: TextStyle(
+                        color: colors.danger,
+                        fontWeight: FontWeight.w700,
+                        fontSize: scaled(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

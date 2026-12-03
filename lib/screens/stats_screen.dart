@@ -1,6 +1,10 @@
-// app/stats.tsx — streak/week/total cards, leaderboard (global · friends ·
-// streak), weekly bar chart with week navigation, quiz score trend (7/30 days)
-// and an 18-week study heatmap.
+// The 통계 (stats) tab. From top to bottom it shows:
+//   1. a header
+//   2. three summary cards: streak, this week, all time
+//   3. a leaderboard preview (tap it to open the full leaderboard)
+//   4. a weekly bar chart you can move back through past weeks
+//   5. a quiz score line chart for the last 7 or 30 days
+//   6. a month calendar of study time
 import 'dart:math' as math;
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -17,17 +21,176 @@ import '../utils/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/month_calendar.dart';
-import 'day_screen.dart';
 import '../widgets/motion.dart';
+import 'day_screen.dart';
 
 const _dayLabels = ['월', '화', '수', '목', '금', '토', '일'];
 
-enum _LbMode { global, friends, streak }
+// ─── Small data helpers ──────────────────────────────────────────────────
 
-String _lbTime(int ms) {
-  final t = ms ~/ 1000;
-  return '${two(t ~/ 3600)}:${two((t % 3600) ~/ 60)}:${two(t % 60)}';
+/// One day in the weekly bar chart.
+class _DayBar {
+  /// Short weekday name, like '월'.
+  final String label;
+
+  /// How long you studied that day, in milliseconds.
+  final int studiedMs;
+
+  /// Midnight at the start of that day, in milliseconds.
+  final int dayStartMs;
+
+  const _DayBar({
+    required this.label,
+    required this.studiedMs,
+    required this.dayStartMs,
+  });
 }
+
+/// Builds the 7 bars (Monday to Sunday) for the week that starts on [monday].
+List<_DayBar> _buildWeek(DateTime monday, Map<int, int> studiedMsByDay) {
+  final bars = <_DayBar>[];
+  for (var dayIndex = 0; dayIndex < 7; dayIndex++) {
+    final day = DateTime(monday.year, monday.month, monday.day + dayIndex);
+    final dayStartMs = day.millisecondsSinceEpoch;
+    bars.add(
+      _DayBar(
+        label: _dayLabels[dayIndex],
+        studiedMs: studiedMsByDay[dayStartMs] ?? 0,
+        dayStartMs: dayStartMs,
+      ),
+    );
+  }
+  return bars;
+}
+
+/// '이번 주' for this week, '지난 주' for last week, otherwise 'N주 전'.
+String _weekLabel(int weekOffset) {
+  if (weekOffset == 0) return '이번 주';
+  if (weekOffset == -1) return '지난 주';
+  return '${weekOffset.abs()}주 전';
+}
+
+/// The average quiz score for each of the last [dayCount] days, oldest first.
+/// A day with no quizzes is `null`, so the chart leaves a gap there.
+List<int?> _dailyQuizAverages(
+  List<QuizAttempt> attempts,
+  int dayCount,
+  int todayStartMs,
+) {
+  final percentSumByDay = <int, int>{};
+  final attemptCountByDay = <int, int>{};
+  for (final attempt in attempts) {
+    final dayStartMs = startOfDay(attempt.takenAt);
+    percentSumByDay[dayStartMs] =
+        (percentSumByDay[dayStartMs] ?? 0) + attempt.percentage;
+    attemptCountByDay[dayStartMs] = (attemptCountByDay[dayStartMs] ?? 0) + 1;
+  }
+
+  final averages = <int?>[];
+  for (var daysAgo = dayCount - 1; daysAgo >= 0; daysAgo--) {
+    final dayStartMs = addDays(todayStartMs, -daysAgo);
+    final count = attemptCountByDay[dayStartMs];
+    if (count == null) {
+      averages.add(null);
+    } else {
+      averages.add((percentSumByDay[dayStartMs]! / count).round());
+    }
+  }
+  return averages;
+}
+
+int _averagePercent(List<QuizAttempt> attempts) {
+  if (attempts.isEmpty) return 0;
+  var sum = 0;
+  for (final attempt in attempts) {
+    sum += attempt.percentage;
+  }
+  return (sum / attempts.length).round();
+}
+
+int _bestPercent(List<QuizAttempt> attempts) {
+  if (attempts.isEmpty) return 0;
+  var best = attempts.first.percentage;
+  for (final attempt in attempts) {
+    best = math.max(best, attempt.percentage);
+  }
+  return best;
+}
+
+// ─── Leaderboard helpers ─────────────────────────────────────────────────
+
+/// Which ranking the leaderboard shows.
+enum _LeaderboardMode { global, friends, streak }
+
+String _leaderboardModeLabel(_LeaderboardMode mode) => switch (mode) {
+  _LeaderboardMode.global => '전체 · 이번 주',
+  _LeaderboardMode.friends => '친구',
+  _LeaderboardMode.streak => '연속 기록',
+};
+
+String _emptyLeaderboardMessage(_LeaderboardMode mode) {
+  if (mode == _LeaderboardMode.friends) return '친구를 추가하면 순위가 표시돼요';
+  return '아직 데이터가 없어요';
+}
+
+/// "HH:MM:SS", used for weekly study time on the leaderboard.
+String _hoursMinutesSeconds(int ms) {
+  final totalSeconds = ms ~/ 1000;
+  final hours = totalSeconds ~/ 3600;
+  final minutes = (totalSeconds % 3600) ~/ 60;
+  final seconds = totalSeconds % 60;
+  return '${two(hours)}:${two(minutes)}:${two(seconds)}';
+}
+
+/// The number shown on the right of a leaderboard row.
+String _leaderboardValue(_LeaderboardMode mode, LeaderboardEntry entry) {
+  if (mode == _LeaderboardMode.streak) return '${entry.streak}일';
+  return _hoursMinutesSeconds(entry.weeklyMs);
+}
+
+/// The three sorted leaderboard lists, built once per screen build.
+class _LeaderboardLists {
+  final List<LeaderboardEntry> globalWeekly;
+  final List<LeaderboardEntry> friendsWeekly;
+  final List<LeaderboardEntry> globalStreak;
+
+  const _LeaderboardLists({
+    required this.globalWeekly,
+    required this.friendsWeekly,
+    required this.globalStreak,
+  });
+
+  factory _LeaderboardLists.from(
+    List<LeaderboardEntry> entries,
+    Set<String> friendUids,
+    String? myUid,
+  ) {
+    final byWeeklyTime = [...entries];
+    byWeeklyTime.sort((a, b) => b.weeklyMs.compareTo(a.weeklyMs));
+
+    final byStreak = [...entries];
+    byStreak.sort((a, b) => b.streak.compareTo(a.streak));
+
+    // Friends list = my friends plus me, still sorted by weekly time.
+    final friendsAndMe = byWeeklyTime.where((entry) {
+      return friendUids.contains(entry.uid) || entry.uid == myUid;
+    }).toList();
+
+    return _LeaderboardLists(
+      globalWeekly: byWeeklyTime,
+      friendsWeekly: friendsAndMe,
+      globalStreak: byStreak,
+    );
+  }
+
+  List<LeaderboardEntry> forMode(_LeaderboardMode mode) => switch (mode) {
+    _LeaderboardMode.global => globalWeekly,
+    _LeaderboardMode.friends => friendsWeekly,
+    _LeaderboardMode.streak => globalStreak,
+  };
+}
+
+// ─── The screen ──────────────────────────────────────────────────────────
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -39,12 +202,19 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
   List<Session> _sessions = [];
   List<QuizAttempt> _attempts = [];
   bool _loading = true;
-  (String, int)? _selectedDay;
+
+  /// The bar the user tapped in the weekly chart, or null.
+  _DayBar? _selectedDay;
+
+  /// 0 = this week, -1 = last week, -2 = two weeks ago, ...
   int _weekOffset = 0;
-  int _quizRange = 7;
+
+  /// How many days the quiz chart shows: 7 or 30.
+  int _quizRangeDays = 7;
+
   List<LeaderboardEntry> _leaderboard = [];
   Set<String> _friendUids = {};
-  _LbMode _lbMode = _LbMode.global;
+  _LeaderboardMode _leaderboardMode = _LeaderboardMode.global;
 
   @override
   String get focusPath => '/stats';
@@ -54,655 +224,165 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
 
   Future<void> _load() async {
     if (_sessions.isEmpty) setState(() => _loading = true);
-    final results = await Future.wait([getSessions(), getQuizAttempts()]);
+
+    // Start both loads first, then wait, so they run at the same time.
+    final sessionsFuture = getSessions();
+    final attemptsFuture = getQuizAttempts();
+    final sessions = await sessionsFuture;
+    final attempts = await attemptsFuture;
     if (!mounted) return;
     setState(() {
-      _sessions = results[0] as List<Session>;
-      _attempts = results[1] as List<QuizAttempt>;
+      _sessions = sessions;
+      _attempts = attempts;
       _loading = false;
     });
-    // Best effort: push my stats, then pull leaderboard + friends.
-    syncMyLeaderboardEntry()
-        .then((_) => getLeaderboard())
-        .then((lb) => mounted ? setState(() => _leaderboard = lb) : null)
-        .catchError((e) => debugPrint('leaderboard failed: $e'));
-    getMyFriends()
-        .then(
-          (f) => mounted
-              ? setState(
-                  () => _friendUids = f
-                      .where((x) => x.status == 'accepted')
-                      .map((x) => x.uid)
-                      .toSet(),
-                )
-              : null,
-        )
-        .catchError((e) => debugPrint('friends fetch failed: $e'));
+
+    // These two are "best effort": if they fail, the rest of the screen
+    // still works, so we only log the error.
+    _loadLeaderboard();
+    _loadFriends();
+  }
+
+  /// Uploads my latest stats, then downloads the leaderboard.
+  Future<void> _loadLeaderboard() async {
+    try {
+      await syncMyLeaderboardEntry();
+      final leaderboard = await getLeaderboard();
+      if (mounted) setState(() => _leaderboard = leaderboard);
+    } catch (error) {
+      debugPrint('leaderboard failed: $error');
+    }
+  }
+
+  Future<void> _loadFriends() async {
+    try {
+      final friends = await getMyFriends();
+      final acceptedUids = <String>{};
+      for (final friend in friends) {
+        if (friend.status == 'accepted') acceptedUids.add(friend.uid);
+      }
+      if (mounted) setState(() => _friendUids = acceptedUids);
+    } catch (error) {
+      debugPrint('friends fetch failed: $error');
+    }
+  }
+
+  void _changeWeek(int step) {
+    setState(() {
+      _weekOffset += step;
+      _selectedDay = null;
+    });
+  }
+
+  void _selectDay(_DayBar bar) {
+    setState(() {
+      // Days with no study have nothing to show, so tapping them clears it.
+      _selectedDay = bar.studiedMs > 0 ? bar : null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
 
     if (_loading) {
       return Scaffold(
-        backgroundColor: colors.pageBg,
+        backgroundColor: colors.bg,
         body: Center(
           child: Text(
             '불러오는 중…',
-            style: TextStyle(color: colors.textFaint, fontSize: rs(14)),
+            style: TextStyle(color: colors.textFaint, fontSize: scaled(14)),
           ),
         ),
       );
     }
 
-    final daily = dailyTotals(_sessions);
-    final todayTs = startOfDay(DateTime.now().millisecondsSinceEpoch);
+    // Study time
+    final studiedMsByDay = dailyTotals(_sessions);
+    final todayStartMs = startOfDay(DateTime.now().millisecondsSinceEpoch);
     final thisMonday = weekMonday(DateTime.now());
-    final displayMonday = DateTime(
+    final shownMonday = DateTime(
       thisMonday.year,
       thisMonday.month,
       thisMonday.day + _weekOffset * 7,
     );
-    final week = [
-      for (var i = 0; i < 7; i++)
-        () {
-          final ts = DateTime(
-            displayMonday.year,
-            displayMonday.month,
-            displayMonday.day + i,
-          ).millisecondsSinceEpoch;
-          return (_dayLabels[i], daily[ts] ?? 0, ts);
-        }(),
-    ];
-    final maxMs = math.max(1, week.map((d) => d.$2).reduce(math.max));
-    final weekTotal = week.fold<int>(0, (a, d) => a + d.$2);
-    final totalMs = _sessions.fold<int>(0, (a, s) => a + s.durationMs);
-    final streak = streakFrom(daily);
+    final week = _buildWeek(shownMonday, studiedMsByDay);
+    var weekTotalMs = 0;
+    for (final bar in week) {
+      weekTotalMs += bar.studiedMs;
+    }
+    var allTimeMs = 0;
+    for (final session in _sessions) {
+      allTimeMs += session.durationMs;
+    }
+    final streakDays = streakFrom(studiedMsByDay);
 
-    final weekLabel = _weekOffset == 0
-        ? '이번 주'
-        : _weekOffset == -1
-        ? '지난 주'
-        : '${_weekOffset.abs()}주 전';
-
-    // Leaderboard lists
+    // Leaderboard
     final myUid = context.read<User?>()?.uid;
-    final globalWeekly = [..._leaderboard]
-      ..sort((a, b) => b.weeklyMs.compareTo(a.weeklyMs));
-    final globalStreak = [..._leaderboard]
-      ..sort((a, b) => b.streak.compareTo(a.streak));
-    final friendsWeekly = globalWeekly
-        .where((e) => _friendUids.contains(e.uid) || e.uid == myUid)
-        .toList();
-    final active = switch (_lbMode) {
-      _LbMode.friends => friendsWeekly,
-      _LbMode.streak => globalStreak,
-      _LbMode.global => globalWeekly,
-    };
-    final myIdx = active.indexWhere((e) => e.uid == myUid);
-    final myRank = myIdx == -1 ? null : myIdx + 1;
-    String lbValue(LeaderboardEntry e) =>
-        _lbMode == _LbMode.streak ? '${e.streak}일' : _lbTime(e.weeklyMs);
-    String lbModeLabel(_LbMode m) => switch (m) {
-      _LbMode.friends => '친구',
-      _LbMode.streak => '연속 기록',
-      _LbMode.global => '전체 · 이번 주',
-    };
-
-    // Quiz series
-    final quizPoints = <(int, int?)>[];
-    final sums = <int, (int, int)>{};
-    for (final a in _attempts) {
-      final k = startOfDay(a.takenAt);
-      final cur = sums[k] ?? (0, 0);
-      sums[k] = (cur.$1 + a.percentage, cur.$2 + 1);
-    }
-    for (var i = _quizRange - 1; i >= 0; i--) {
-      final ts = addDays(todayTs, -i);
-      final s = sums[ts];
-      quizPoints.add((ts, s == null ? null : (s.$1 / s.$2).round()));
-    }
-    final avgPct = _attempts.isEmpty
-        ? 0
-        : (_attempts.fold<int>(0, (a, x) => a + x.percentage) /
-                  _attempts.length)
-              .round();
-    final bestPct = _attempts.isEmpty
-        ? 0
-        : _attempts.map((a) => a.percentage).reduce(math.max);
-
-    Widget sectionCard({required Widget child, VoidCallback? onTap}) {
-      final card = Container(
-        margin: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(16)),
-        padding: EdgeInsets.all(rs(20)),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(kSharp),
-        ),
-        child: child,
-      );
-      return onTap == null
-          ? card
-          : Tap(activeOpacity: 0.85, onTap: onTap, child: card);
-    }
-
-    TextStyle title() => TextStyle(
-      fontSize: rs(14),
-      fontWeight: FontWeight.w700,
-      color: colors.text,
+    final leaderboardLists = _LeaderboardLists.from(
+      _leaderboard,
+      _friendUids,
+      myUid,
     );
-    TextStyle sub() => TextStyle(fontSize: rs(12), color: colors.textFaint);
-
-    Widget summaryCard(String value, Widget label, {bool green = false}) =>
-        Expanded(
-          child: Container(
-            padding: EdgeInsets.symmetric(vertical: rs(14), horizontal: rs(12)),
-            decoration: BoxDecoration(
-              color: green ? colors.secondary : colors.surface,
-              borderRadius: BorderRadius.circular(kSharp),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: rs(18),
-                    fontWeight: FontWeight.w800,
-                    color: green ? colors.onSecondary : colors.text,
-                  ),
-                ),
-                SizedBox(height: rs(4)),
-                label,
-              ],
-            ),
-          ),
-        );
-    TextStyle summaryLabel({bool green = false}) => TextStyle(
-      fontSize: rs(10),
-      color: green
-          ? colors.onSecondary.withValues(alpha: 0.7)
-          : colors.textFaint,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.4,
-    );
-
-    Widget navBtn(
-      String icon, {
-      required bool disabled,
-      required VoidCallback onTap,
-    }) => Opacity(
-      opacity: disabled ? 0.35 : 1,
-      child: Tap(
-        onTap: disabled ? null : onTap,
-        child: Container(
-          width: rs(28),
-          height: rs(28),
-          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
-          alignment: Alignment.center,
-          child: AppIcon(icon, size: rs(14), color: colors.textMuted),
-        ),
-      ),
-    );
-
-    final barArea = rs(140);
 
     return Scaffold(
-      backgroundColor: colors.pageBg,
+      backgroundColor: colors.bg,
       body: SafeArea(
         bottom: false,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: const Duration(milliseconds: 400),
-          builder: (_, v, child) => Opacity(opacity: v, child: child),
+          builder: (_, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
           child: ListView(
-            padding: EdgeInsets.only(bottom: rs(48)),
+            padding: EdgeInsets.only(bottom: scaled(48)),
             children: staggered([
-              Padding(
-                padding: EdgeInsets.fromLTRB(rs(24), rs(20), rs(24), rs(16)),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '통계',
-                            style: TextStyle(
-                              fontSize: rs(22),
-                              fontWeight: FontWeight.w800,
-                              color: colors.text,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          SizedBox(height: rs(2)),
-                          Text(
-                            '공부 기록을 한눈에',
-                            style: TextStyle(
-                              fontSize: rs(13),
-                              color: colors.textFaint,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    AppIcon('stats-chart', size: rs(22), color: colors.primary),
-                  ],
+              const _StatsHeader(),
+              _SummaryCards(
+                streakDays: streakDays,
+                weekTotalMs: weekTotalMs,
+                allTimeMs: allTimeMs,
+              ),
+              _SectionCard(
+                onTap: () => _openLeaderboard(context, myUid, leaderboardLists),
+                child: _LeaderboardPreview(
+                  mode: _leaderboardMode,
+                  entries: leaderboardLists.forMode(_leaderboardMode),
+                  myUid: myUid,
                 ),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(rs(24), 0, rs(24), rs(24)),
-                child: Row(
-                  children: [
-                    summaryCard(
-                      '$streak일',
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AppIcon(
-                            'fire',
-                            size: rs(10),
-                            color: colors.onSecondary.withValues(alpha: 0.7),
-                          ),
-                          SizedBox(width: rs(4)),
-                          Text('연속', style: summaryLabel(green: true)),
-                        ],
-                      ),
-                      green: true,
-                    ),
-                    SizedBox(width: rs(10)),
-                    summaryCard(
-                      formatMs(weekTotal),
-                      Text('이번 주', style: summaryLabel()),
-                    ),
-                    SizedBox(width: rs(10)),
-                    summaryCard(
-                      formatMs(totalMs),
-                      Text('누적 시간', style: summaryLabel()),
-                    ),
-                  ],
+              _SectionCard(
+                child: _WeeklyBarsContent(
+                  week: week,
+                  weekOffset: _weekOffset,
+                  weekTotalMs: weekTotalMs,
+                  todayStartMs: todayStartMs,
+                  selectedDay: _selectedDay,
+                  onPreviousWeek: () => _changeWeek(-1),
+                  onNextWeek: () => _changeWeek(1),
+                  onDayTap: _selectDay,
+                  onClearSelection: () => setState(() => _selectedDay = null),
                 ),
               ),
-
-              // ── Leaderboard (collapsed) ──
-              sectionCard(
-                onTap: () => _openLeaderboard(
-                  context,
-                  myUid,
-                  globalWeekly,
-                  friendsWeekly,
-                  globalStreak,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        AppIcon('trophy', size: rs(16), color: colors.primary),
-                        SizedBox(width: rs(8)),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('리더보드', style: title()),
-                              Text(lbModeLabel(_lbMode), style: sub()),
-                            ],
-                          ),
-                        ),
-                        AppIcon(
-                          'chevron-forward',
-                          size: rs(16),
-                          color: colors.border,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: rs(16)),
-                    if (active.isEmpty)
-                      Text(
-                        _lbMode == _LbMode.friends
-                            ? '친구를 추가하면 순위가 표시돼요'
-                            : '아직 데이터가 없어요',
-                        style: TextStyle(
-                          fontSize: rs(12),
-                          color: colors.textFaint,
-                        ),
-                      )
-                    else ...[
-                      for (var i = 0; i < math.min(3, active.length); i++)
-                        _LbRow(
-                          rank: i + 1,
-                          entry: active[i],
-                          value: lbValue(active[i]),
-                          isMe: active[i].uid == myUid,
-                        ),
-                      if (myRank != null && myRank > 3)
-                        _LbRow(
-                          rank: myRank,
-                          entry: active[myRank - 1],
-                          value: lbValue(active[myRank - 1]),
-                          isMe: true,
-                          nameOverride: '나',
-                        ),
-                    ],
-                  ],
+              _SectionCard(
+                child: _QuizTrendContent(
+                  attempts: _attempts,
+                  rangeDays: _quizRangeDays,
+                  dailyAverages: _dailyQuizAverages(
+                    _attempts,
+                    _quizRangeDays,
+                    todayStartMs,
+                  ),
+                  onRangeChanged: (days) =>
+                      setState(() => _quizRangeDays = days),
                 ),
               ),
-
-              // ── Weekly bars ──
-              sectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('주간 공부 시간', style: title()),
-                              Text('${formatMs(weekTotal)} 합계', style: sub()),
-                            ],
-                          ),
-                        ),
-                        navBtn(
-                          'chevron-back',
-                          disabled: false,
-                          onTap: () => setState(() {
-                            _weekOffset--;
-                            _selectedDay = null;
-                          }),
-                        ),
-                        SizedBox(width: rs(8)),
-                        SizedBox(
-                          width: rs(48),
-                          child: Text(
-                            weekLabel,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: rs(12),
-                              color: colors.textMuted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: rs(8)),
-                        navBtn(
-                          'chevron-forward',
-                          disabled: _weekOffset == 0,
-                          onTap: () => setState(() {
-                            _weekOffset++;
-                            _selectedDay = null;
-                          }),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: rs(16)),
-                    SizedBox(
-                      height: barArea,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (var i = 0; i < 7; i++) ...[
-                            if (i > 0) SizedBox(width: rs(6)),
-                            Expanded(
-                              child: Tap(
-                                activeOpacity: 0.75,
-                                onTap: () => setState(
-                                  () => _selectedDay = week[i].$2 > 0
-                                      ? (week[i].$1, week[i].$2)
-                                      : null,
-                                ),
-                                child: Column(
-                                  children: [
-                                    Expanded(
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: _AnimatedBar(
-                                          key: ValueKey('$_weekOffset-$i'),
-                                          height: week[i].$2 == 0
-                                              ? 0
-                                              : math.max(
-                                                  week[i].$2 /
-                                                      maxMs *
-                                                      (barArea - rs(20)),
-                                                  4,
-                                                ),
-                                          isToday: week[i].$3 == todayTs,
-                                          delay: i * 40,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(height: rs(6)),
-                                    Text(
-                                      week[i].$1,
-                                      style: TextStyle(
-                                        fontSize: rs(11),
-                                        color: week[i].$3 == todayTs
-                                            ? colors.primary
-                                            : colors.textFaint,
-                                        fontWeight: week[i].$3 == todayTs
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (_selectedDay != null)
-                      Container(
-                        margin: EdgeInsets.only(top: rs(14)),
-                        padding: EdgeInsets.only(top: rs(14)),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: colors.borderSoft),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: rs(8),
-                              height: rs(8),
-                              decoration: BoxDecoration(
-                                color: colors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            SizedBox(width: rs(8)),
-                            Expanded(
-                              child: Text(
-                                '${_selectedDay!.$1} — ${formatMs(_selectedDay!.$2)} 공부',
-                                style: TextStyle(
-                                  fontSize: rs(13),
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                            ),
-                            Tap(
-                              onTap: () => setState(() => _selectedDay = null),
-                              child: AppIcon(
-                                'close-circle',
-                                size: rs(16),
-                                color: colors.border,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              // ── Quiz trend ──
-              sectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('퀴즈 점수 추이', style: title()),
-                              Text('일별 평균 정답률', style: sub()),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: EdgeInsets.all(rs(2)),
-                          decoration: BoxDecoration(
-                            color: colors.bg,
-                            borderRadius: BorderRadius.circular(kSharp),
-                          ),
-                          child: Row(
-                            children: [
-                              for (final r in [7, 30])
-                                Tap(
-                                  activeOpacity: 0.8,
-                                  onTap: () => setState(() => _quizRange = r),
-                                  child: Container(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: rs(5),
-                                      horizontal: rs(10),
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _quizRange == r
-                                          ? colors.surface
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(
-                                        rs(8),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '$r일',
-                                      style: TextStyle(
-                                        fontSize: rs(11),
-                                        fontWeight: FontWeight.w700,
-                                        color: _quizRange == r
-                                            ? colors.text
-                                            : colors.textFaint,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: rs(16)),
-                    Row(
-                      children: [
-                        for (final (v, l) in [
-                          ('${_attempts.length}회', '총 횟수'),
-                          ('$avgPct%', '평균'),
-                          ('$bestPct%', '최고'),
-                        ]) ...[
-                          if (l != '총 횟수') SizedBox(width: rs(10)),
-                          Expanded(
-                            child: Container(
-                              padding: EdgeInsets.symmetric(vertical: rs(10)),
-                              decoration: BoxDecoration(
-                                color: colors.bg,
-                                borderRadius: BorderRadius.circular(kSharp),
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    v,
-                                    style: TextStyle(
-                                      fontSize: rs(16),
-                                      fontWeight: FontWeight.w800,
-                                      color: colors.text,
-                                    ),
-                                  ),
-                                  SizedBox(height: rs(2)),
-                                  Text(
-                                    l,
-                                    style: TextStyle(
-                                      fontSize: rs(10),
-                                      color: colors.textFaint,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    SizedBox(height: rs(16)),
-                    if (_attempts.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: rs(24)),
-                        child: Column(
-                          children: [
-                            AppIcon(
-                              'help-circle-outline',
-                              size: rs(28),
-                              color: colors.border,
-                            ),
-                            SizedBox(height: rs(6)),
-                            Text(
-                              '아직 퀴즈 기록이 없어요',
-                              style: TextStyle(
-                                fontSize: rs(13),
-                                color: colors.textMuted,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            SizedBox(height: rs(6)),
-                            Text(
-                              '기록에서 세션을 열어 객관식 퀴즈를 풀어보세요',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: rs(11),
-                                color: colors.textFaint,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else ...[
-                      SizedBox(
-                        height: rs(160),
-                        child: CustomPaint(
-                          size: Size.infinite,
-                          painter: _QuizChartPainter(
-                            points: quizPoints.map((p) => p.$2).toList(),
-                            colors: colors,
-                            labelSize: rs(9),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: rs(4)),
-                      Text(
-                        '지난 $_quizRange일',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: rs(10),
-                          color: colors.textFaint,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-              // ── Study calendar (square day cells with study time) ──
-              sectionCard(
+              _SectionCard(
                 child: MonthCalendar(
-                  daily: daily,
-                  onDayTap: (d) async {
-                    await openDayScreen(context, d);
+                  daily: studiedMsByDay,
+                  onDayTap: (day) async {
+                    await openDayScreen(context, day);
                     if (mounted) _load();
                   },
                 ),
@@ -717,9 +397,7 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
   void _openLeaderboard(
     BuildContext context,
     String? myUid,
-    List<LeaderboardEntry> global,
-    List<LeaderboardEntry> friends,
-    List<LeaderboardEntry> streak,
+    _LeaderboardLists lists,
   ) {
     showAppSheet(
       context,
@@ -727,137 +405,446 @@ class _StatsScreenState extends State<StatsScreen> with RouteFocusReload {
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 36),
       handleWidth: 38,
       handleGap: 18,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) {
-          final rs = Rs.of(ctx);
-          final colors = ctx.colors;
-          final list = switch (_lbMode) {
-            _LbMode.friends => friends,
-            _LbMode.streak => streak,
-            _LbMode.global => global,
-          };
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '리더보드',
-                      style: TextStyle(
-                        fontSize: rs(18),
-                        fontWeight: FontWeight.w800,
-                        color: colors.text,
-                      ),
-                    ),
-                  ),
-                  Tap(
-                    onTap: () => Navigator.of(ctx).pop(),
-                    child: AppIcon(
-                      'close',
-                      size: rs(20),
-                      color: colors.textFaint,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: rs(16)),
-              Container(
-                padding: EdgeInsets.all(rs(4)),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(kSharp),
-                ),
-                child: Row(
-                  children: [
-                    for (final (m, l) in [
-                      (_LbMode.global, '전체 · 이번 주'),
-                      (_LbMode.friends, '친구'),
-                      (_LbMode.streak, '연속 기록'),
-                    ])
-                      Expanded(
-                        child: Tap(
-                          activeOpacity: 0.85,
-                          onTap: () {
-                            setState(() => _lbMode = m);
-                            setSheet(() {});
-                          },
-                          child: Container(
-                            padding: EdgeInsets.symmetric(vertical: rs(9)),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: _lbMode == m
-                                  ? colors.bg
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(rs(11)),
-                            ),
-                            child: Text(
-                              l,
-                              style: TextStyle(
-                                fontSize: rs(12),
-                                fontWeight: FontWeight.w700,
-                                color: _lbMode == m
-                                    ? colors.text
-                                    : colors.textFaint,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(height: rs(16)),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: rs(420)),
-                child: list.isEmpty
-                    ? Padding(
-                        padding: EdgeInsets.symmetric(vertical: rs(24)),
-                        child: Text(
-                          _lbMode == _LbMode.friends
-                              ? '친구를 추가하면 순위가 표시돼요'
-                              : '아직 데이터가 없어요',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: rs(13),
-                            color: colors.textFaint,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: list.length,
-                        itemBuilder: (_, i) {
-                          final e = list[i];
-                          return _LbRow(
-                            rank: i + 1,
-                            entry: e,
-                            value: _lbMode == _LbMode.streak
-                                ? '${e.streak}일'
-                                : _lbTime(e.weeklyMs),
-                            isMe: e.uid == myUid,
-                            full: true,
-                          );
-                        },
-                      ),
-              ),
-            ],
-          );
-        },
+      // StatefulBuilder lets the sheet redraw itself when the mode changes.
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => _LeaderboardSheet(
+          mode: _leaderboardMode,
+          lists: lists,
+          myUid: myUid,
+          onModeChanged: (mode) {
+            setState(() => _leaderboardMode = mode); // the screen behind
+            setSheetState(() {}); // the sheet itself
+          },
+        ),
       ),
     );
   }
 }
 
-class _LbRow extends StatelessWidget {
+// ─── Shared pieces ───────────────────────────────────────────────────────
+
+/// A white rounded card. If [onTap] is given, the whole card is tappable.
+class _SectionCard extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  const _SectionCard({required this.child, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final card = Container(
+      margin: EdgeInsets.fromLTRB(scaled(24), 0, scaled(24), scaled(16)),
+      padding: EdgeInsets.all(scaled(20)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(kSharp),
+      ),
+      child: child,
+    );
+    if (onTap == null) return card;
+    return Tap(activeOpacity: 0.85, onTap: onTap, child: card);
+  }
+}
+
+/// A bold card title with a small grey line under it.
+class _CardTitle extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  const _CardTitle({required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: scaled(14),
+            fontWeight: FontWeight.w700,
+            color: colors.text,
+          ),
+        ),
+        Text(
+          subtitle,
+          style: TextStyle(fontSize: scaled(12), color: colors.textFaint),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── 1. Header ───────────────────────────────────────────────────────────
+
+class _StatsHeader extends StatelessWidget {
+  const _StatsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        scaled(24),
+        scaled(20),
+        scaled(24),
+        scaled(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '통계',
+                  style: TextStyle(
+                    fontSize: scaled(22),
+                    fontWeight: FontWeight.w800,
+                    color: colors.text,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                SizedBox(height: scaled(2)),
+                Text(
+                  '공부 기록을 한눈에',
+                  style: TextStyle(
+                    fontSize: scaled(13),
+                    color: colors.textFaint,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AppIcon('stats-chart', size: scaled(22), color: colors.primary),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── 2. Summary cards ────────────────────────────────────────────────────
+
+class _SummaryCards extends StatelessWidget {
+  final int streakDays;
+  final int weekTotalMs;
+  final int allTimeMs;
+  const _SummaryCards({
+    required this.streakDays,
+    required this.weekTotalMs,
+    required this.allTimeMs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    final streakLabelColor = colors.onSecondary.withValues(alpha: 0.7);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(scaled(24), 0, scaled(24), scaled(24)),
+      // IntrinsicHeight + stretch: all three cards share one height.
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SummaryCard(
+              value: '$streakDays일',
+              highlighted: true,
+              label: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppIcon('fire', size: scaled(10), color: streakLabelColor),
+                  SizedBox(width: scaled(4)),
+                  Text(
+                    '연속',
+                    style: _summaryLabelStyle(context, highlighted: true),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: scaled(10)),
+            _SummaryCard(
+              value: formatMs(weekTotalMs),
+              label: Text('이번 주', style: _summaryLabelStyle(context)),
+            ),
+            SizedBox(width: scaled(10)),
+            _SummaryCard(
+              value: formatMs(allTimeMs),
+              label: Text('누적 시간', style: _summaryLabelStyle(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+TextStyle _summaryLabelStyle(BuildContext context, {bool highlighted = false}) {
+  final scaled = ScreenScale.of(context);
+  final colors = context.colors;
+  return TextStyle(
+    fontSize: scaled(10),
+    color: highlighted
+        ? colors.onSecondary.withValues(alpha: 0.7)
+        : colors.textFaint,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.4,
+  );
+}
+
+/// One of the three summary cards. The [highlighted] one is yellow.
+class _SummaryCard extends StatelessWidget {
+  final String value;
+  final Widget label;
+  final bool highlighted;
+  const _SummaryCard({
+    required this.value,
+    required this.label,
+    this.highlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Expanded(
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          vertical: scaled(14),
+          horizontal: scaled(12),
+        ),
+        decoration: BoxDecoration(
+          color: highlighted ? colors.secondary : colors.surface,
+          borderRadius: BorderRadius.circular(kSharp),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            OneLineText(
+              value,
+              style: TextStyle(
+                fontSize: scaled(18),
+                fontWeight: FontWeight.w800,
+                color: highlighted ? colors.onSecondary : colors.text,
+              ),
+            ),
+            SizedBox(height: scaled(4)),
+            FittedBox(fit: BoxFit.scaleDown, child: label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── 3. Leaderboard preview ──────────────────────────────────────────────
+
+/// The top 3 people, plus my own row if I'm not in the top 3.
+class _LeaderboardPreview extends StatelessWidget {
+  final _LeaderboardMode mode;
+  final List<LeaderboardEntry> entries;
+  final String? myUid;
+  const _LeaderboardPreview({
+    required this.mode,
+    required this.entries,
+    required this.myUid,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+
+    final myIndex = entries.indexWhere((entry) => entry.uid == myUid);
+    final topCount = math.min(3, entries.length);
+    final showMyRowSeparately = myIndex >= 3;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            AppIcon('trophy', size: scaled(16), color: colors.primary),
+            SizedBox(width: scaled(8)),
+            Expanded(
+              child: _CardTitle(
+                title: '리더보드',
+                subtitle: _leaderboardModeLabel(mode),
+              ),
+            ),
+            AppIcon('chevron-forward', size: scaled(16), color: colors.border),
+          ],
+        ),
+        SizedBox(height: scaled(16)),
+        if (entries.isEmpty)
+          Text(
+            _emptyLeaderboardMessage(mode),
+            style: TextStyle(fontSize: scaled(12), color: colors.textFaint),
+          )
+        else ...[
+          for (var index = 0; index < topCount; index++)
+            _LeaderboardRow(
+              rank: index + 1,
+              entry: entries[index],
+              value: _leaderboardValue(mode, entries[index]),
+              isMe: entries[index].uid == myUid,
+            ),
+          if (showMyRowSeparately)
+            _LeaderboardRow(
+              rank: myIndex + 1,
+              entry: entries[myIndex],
+              value: _leaderboardValue(mode, entries[myIndex]),
+              isMe: true,
+              nameOverride: '나',
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The full leaderboard, shown in a bottom sheet.
+class _LeaderboardSheet extends StatelessWidget {
+  final _LeaderboardMode mode;
+  final _LeaderboardLists lists;
+  final String? myUid;
+  final ValueChanged<_LeaderboardMode> onModeChanged;
+  const _LeaderboardSheet({
+    required this.mode,
+    required this.lists,
+    required this.myUid,
+    required this.onModeChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    final entries = lists.forMode(mode);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '리더보드',
+                style: TextStyle(
+                  fontSize: scaled(18),
+                  fontWeight: FontWeight.w800,
+                  color: colors.text,
+                ),
+              ),
+            ),
+            Tap(
+              onTap: () => Navigator.of(context).pop(),
+              child: AppIcon(
+                'close',
+                size: scaled(20),
+                color: colors.textFaint,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: scaled(16)),
+        _LeaderboardModeTabs(selected: mode, onChanged: onModeChanged),
+        SizedBox(height: scaled(16)),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: scaled(420)),
+          child: entries.isEmpty
+              ? Padding(
+                  padding: EdgeInsets.symmetric(vertical: scaled(24)),
+                  child: Text(
+                    _emptyLeaderboardMessage(mode),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: scaled(13),
+                      color: colors.textFaint,
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: entries.length,
+                  itemBuilder: (_, index) {
+                    final entry = entries[index];
+                    return _LeaderboardRow(
+                      rank: index + 1,
+                      entry: entry,
+                      value: _leaderboardValue(mode, entry),
+                      isMe: entry.uid == myUid,
+                      full: true,
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The three tabs at the top of the leaderboard sheet.
+class _LeaderboardModeTabs extends StatelessWidget {
+  final _LeaderboardMode selected;
+  final ValueChanged<_LeaderboardMode> onChanged;
+  const _LeaderboardModeTabs({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Container(
+      padding: EdgeInsets.all(scaled(4)),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(kSharp),
+      ),
+      child: Row(
+        children: [
+          for (final mode in _LeaderboardMode.values)
+            Expanded(
+              child: Tap(
+                activeOpacity: 0.85,
+                onTap: () => onChanged(mode),
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: scaled(9)),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: mode == selected ? colors.bg : Colors.transparent,
+                    borderRadius: BorderRadius.circular(scaled(11)),
+                  ),
+                  child: Text(
+                    _leaderboardModeLabel(mode),
+                    style: TextStyle(
+                      fontSize: scaled(12),
+                      fontWeight: FontWeight.w700,
+                      color: mode == selected ? colors.text : colors.textFaint,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One person on the leaderboard: rank, initials, name and value.
+/// [full] is the bigger style used in the sheet.
+class _LeaderboardRow extends StatelessWidget {
   final int rank;
   final LeaderboardEntry entry;
   final String value;
   final bool isMe;
   final bool full;
   final String? nameOverride;
-  const _LbRow({
+  const _LeaderboardRow({
     required this.rank,
     required this.entry,
     required this.value,
@@ -868,37 +855,55 @@ class _LbRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rs = Rs.of(context);
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
     final highlightRank = full && rank <= 3;
+    final gap = scaled(full ? 12 : 10);
+
+    var name = entry.displayName;
+    if (isMe) name = '$name (나)';
+    if (nameOverride != null) name = nameOverride!;
+
+    EdgeInsets padding;
+    if (full) {
+      padding = EdgeInsets.symmetric(
+        vertical: scaled(10),
+        horizontal: scaled(10),
+      );
+    } else {
+      padding = EdgeInsets.symmetric(vertical: scaled(8));
+    }
+
+    // In the full sheet, my own row gets a light blue background.
+    BoxDecoration? background;
+    if (full && isMe) {
+      background = BoxDecoration(
+        color: colors.primarySoft,
+        borderRadius: BorderRadius.circular(kSharp),
+      );
+    }
+
     return Container(
-      padding: full
-          ? EdgeInsets.symmetric(vertical: rs(10), horizontal: rs(10))
-          : EdgeInsets.symmetric(vertical: rs(8)),
-      decoration: full && isMe
-          ? BoxDecoration(
-              color: colors.primarySoft,
-              borderRadius: BorderRadius.circular(kSharp),
-            )
-          : null,
+      padding: padding,
+      decoration: background,
       child: Row(
         children: [
           SizedBox(
-            width: rs(18),
+            width: scaled(18),
             child: Text(
               '$rank',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: rs(12),
+                fontSize: scaled(12),
                 fontWeight: FontWeight.w800,
                 color: highlightRank ? colors.primary : colors.textFaint,
               ),
             ),
           ),
-          SizedBox(width: rs(full ? 12 : 10)),
+          SizedBox(width: gap),
           Container(
-            width: rs(28),
-            height: rs(28),
+            width: scaled(28),
+            height: scaled(28),
             decoration: BoxDecoration(
               color: colors.primarySoft,
               shape: BoxShape.circle,
@@ -907,20 +912,20 @@ class _LbRow extends StatelessWidget {
             child: Text(
               initialsOf(entry.displayName),
               style: TextStyle(
-                fontSize: rs(11),
+                fontSize: scaled(11),
                 fontWeight: FontWeight.w800,
                 color: colors.primary,
               ),
             ),
           ),
-          SizedBox(width: rs(full ? 12 : 10)),
+          SizedBox(width: gap),
           Expanded(
             child: Text(
-              nameOverride ?? '${entry.displayName}${isMe ? ' (나)' : ''}',
+              name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: rs(13),
+                fontSize: scaled(13),
                 fontWeight: FontWeight.w600,
                 color: isMe && !full ? colors.primary : colors.text,
               ),
@@ -929,7 +934,7 @@ class _LbRow extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: rs(13),
+              fontSize: scaled(13),
               fontWeight: FontWeight.w800,
               color: colors.text,
             ),
@@ -940,46 +945,491 @@ class _LbRow extends StatelessWidget {
   }
 }
 
-class _AnimatedBar extends StatelessWidget {
-  final double height;
-  final bool isToday;
-  final int delay;
-  const _AnimatedBar({
-    super.key,
-    required this.height,
-    required this.isToday,
-    required this.delay,
+// ─── 4. Weekly bar chart ─────────────────────────────────────────────────
+
+class _WeeklyBarsContent extends StatelessWidget {
+  final List<_DayBar> week;
+  final int weekOffset;
+  final int weekTotalMs;
+  final int todayStartMs;
+  final _DayBar? selectedDay;
+  final VoidCallback onPreviousWeek;
+  final VoidCallback onNextWeek;
+  final ValueChanged<_DayBar> onDayTap;
+  final VoidCallback onClearSelection;
+  const _WeeklyBarsContent({
+    required this.week,
+    required this.weekOffset,
+    required this.weekTotalMs,
+    required this.todayStartMs,
+    required this.selectedDay,
+    required this.onPreviousWeek,
+    required this.onNextWeek,
+    required this.onDayTap,
+    required this.onClearSelection,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
     final colors = context.colors;
-    return FutureBuilder(
-      future: Future.delayed(Duration(milliseconds: delay)),
-      builder: (_, snap) => TweenAnimationBuilder<double>(
-        tween: Tween(
-          begin: 0,
-          end: snap.connectionState == ConnectionState.done ? height : 0,
+    final chartHeight = scaled(140);
+
+    // The longest day gets the tallest bar; the others are in proportion.
+    var longestDayMs = 1;
+    for (final bar in week) {
+      longestDayMs = math.max(longestDayMs, bar.studiedMs);
+    }
+    final tallestBarHeight = chartHeight - scaled(20);
+
+    double barHeight(_DayBar bar) {
+      if (bar.studiedMs == 0) return 0;
+      final height = bar.studiedMs / longestDayMs * tallestBarHeight;
+      return math.max(height, 4.0); // keep tiny days visible
+    }
+
+    final selected = selectedDay;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _CardTitle(
+                title: '주간 공부 시간',
+                subtitle: '${formatMs(weekTotalMs)} 합계',
+              ),
+            ),
+            _WeekNavButton(
+              icon: 'chevron-back',
+              disabled: false,
+              onTap: onPreviousWeek,
+            ),
+            SizedBox(width: scaled(8)),
+            SizedBox(
+              width: scaled(48),
+              child: OneLineText(
+                _weekLabel(weekOffset),
+                style: TextStyle(
+                  fontSize: scaled(12),
+                  color: colors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            SizedBox(width: scaled(8)),
+            _WeekNavButton(
+              icon: 'chevron-forward',
+              disabled: weekOffset == 0, // can't go past this week
+              onTap: onNextWeek,
+            ),
+          ],
         ),
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeOutBack,
-        builder: (_, h, __) => Container(
-          height: h < 0 ? 0 : h,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: isToday ? colors.primary : colors.heat[2],
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: isToday
-                ? primaryShadow(colors.primary, opacity: 0.35, blur: 6, dy: 2)
-                : null,
+        SizedBox(height: scaled(16)),
+        SizedBox(
+          height: chartHeight,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var dayIndex = 0; dayIndex < 7; dayIndex++) ...[
+                if (dayIndex > 0) SizedBox(width: scaled(6)),
+                Expanded(
+                  child: _DayBarColumn(
+                    // A new key restarts the grow animation when the week changes.
+                    key: ValueKey('$weekOffset-$dayIndex'),
+                    bar: week[dayIndex],
+                    height: barHeight(week[dayIndex]),
+                    isToday: week[dayIndex].dayStartMs == todayStartMs,
+                    animationDelayMs: dayIndex * 40,
+                    onTap: () => onDayTap(week[dayIndex]),
+                  ),
+                ),
+              ],
+            ],
           ),
+        ),
+        if (selected != null)
+          _SelectedDayInfo(day: selected, onClose: onClearSelection),
+      ],
+    );
+  }
+}
+
+/// A round "<" or ">" button for moving between weeks.
+class _WeekNavButton extends StatelessWidget {
+  final String icon;
+  final bool disabled;
+  final VoidCallback onTap;
+  const _WeekNavButton({
+    required this.icon,
+    required this.disabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Opacity(
+      opacity: disabled ? 0.35 : 1,
+      child: Tap(
+        onTap: disabled ? null : onTap,
+        child: Container(
+          width: scaled(28),
+          height: scaled(28),
+          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: AppIcon(icon, size: scaled(14), color: colors.textMuted),
         ),
       ),
     );
   }
 }
 
+/// One tappable column of the chart: the bar with the weekday under it.
+class _DayBarColumn extends StatelessWidget {
+  final _DayBar bar;
+  final double height;
+  final bool isToday;
+  final int animationDelayMs;
+  final VoidCallback onTap;
+  const _DayBarColumn({
+    super.key,
+    required this.bar,
+    required this.height,
+    required this.isToday,
+    required this.animationDelayMs,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Tap(
+      activeOpacity: 0.75,
+      onTap: onTap,
+      child: Column(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: _AnimatedBar(
+                height: height,
+                isToday: isToday,
+                delayMs: animationDelayMs,
+              ),
+            ),
+          ),
+          SizedBox(height: scaled(6)),
+          Text(
+            bar.label,
+            style: TextStyle(
+              fontSize: scaled(11),
+              color: isToday ? colors.primary : colors.textFaint,
+              fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A bar that waits [delayMs], then grows up to [height] with a small bounce.
+class _AnimatedBar extends StatelessWidget {
+  final double height;
+  final bool isToday;
+  final int delayMs;
+  const _AnimatedBar({
+    required this.height,
+    required this.isToday,
+    required this.delayMs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return FutureBuilder(
+      future: Future.delayed(Duration(milliseconds: delayMs)),
+      builder: (_, snapshot) {
+        final delayIsOver = snapshot.connectionState == ConnectionState.done;
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: delayIsOver ? height : 0),
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeOutBack,
+          builder: (_, animatedHeight, _) => Container(
+            // easeOutBack can dip just below 0, so stop it at 0.
+            height: animatedHeight < 0 ? 0 : animatedHeight,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: isToday ? colors.primary : colors.heat[2],
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: isToday
+                  ? primaryShadow(colors.primary, opacity: 0.35, blur: 6, dy: 2)
+                  : null,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The line under the chart after tapping a bar: "월 — 1h 5m 공부".
+class _SelectedDayInfo extends StatelessWidget {
+  final _DayBar day;
+  final VoidCallback onClose;
+  const _SelectedDayInfo({required this.day, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Container(
+      margin: EdgeInsets.only(top: scaled(14)),
+      padding: EdgeInsets.only(top: scaled(14)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.borderSoft)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: scaled(8),
+            height: scaled(8),
+            decoration: BoxDecoration(
+              color: colors.primary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          SizedBox(width: scaled(8)),
+          Expanded(
+            child: Text(
+              '${day.label} — ${formatMs(day.studiedMs)} 공부',
+              style: TextStyle(fontSize: scaled(13), color: colors.textMuted),
+            ),
+          ),
+          Tap(
+            onTap: onClose,
+            child: AppIcon(
+              'close-circle',
+              size: scaled(16),
+              color: colors.border,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── 5. Quiz score trend ─────────────────────────────────────────────────
+
+class _QuizTrendContent extends StatelessWidget {
+  final List<QuizAttempt> attempts;
+  final int rangeDays;
+  final List<int?> dailyAverages;
+  final ValueChanged<int> onRangeChanged;
+  const _QuizTrendContent({
+    required this.attempts,
+    required this.rangeDays,
+    required this.dailyAverages,
+    required this.onRangeChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: _CardTitle(title: '퀴즈 점수 추이', subtitle: '일별 평균 정답률'),
+            ),
+            _QuizRangeToggle(
+              selectedDays: rangeDays,
+              onChanged: onRangeChanged,
+            ),
+          ],
+        ),
+        SizedBox(height: scaled(16)),
+        Row(
+          children: [
+            _QuizStatBox(value: '${attempts.length}회', label: '총 횟수'),
+            SizedBox(width: scaled(10)),
+            _QuizStatBox(value: '${_averagePercent(attempts)}%', label: '평균'),
+            SizedBox(width: scaled(10)),
+            _QuizStatBox(value: '${_bestPercent(attempts)}%', label: '최고'),
+          ],
+        ),
+        SizedBox(height: scaled(16)),
+        if (attempts.isEmpty)
+          const _NoQuizzesYet()
+        else ...[
+          SizedBox(
+            height: scaled(160),
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _QuizChartPainter(
+                points: dailyAverages,
+                colors: colors,
+                labelSize: scaled(9),
+              ),
+            ),
+          ),
+          SizedBox(height: scaled(4)),
+          Text(
+            '지난 $rangeDays일',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: scaled(10), color: colors.textFaint),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The small "7일 | 30일" switch.
+class _QuizRangeToggle extends StatelessWidget {
+  final int selectedDays;
+  final ValueChanged<int> onChanged;
+  const _QuizRangeToggle({required this.selectedDays, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Container(
+      padding: EdgeInsets.all(scaled(2)),
+      decoration: BoxDecoration(
+        color: colors.bg,
+        borderRadius: BorderRadius.circular(kSharp),
+      ),
+      child: Row(
+        children: [
+          for (final days in [7, 30])
+            Tap(
+              activeOpacity: 0.8,
+              onTap: () => onChanged(days),
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  vertical: scaled(5),
+                  horizontal: scaled(10),
+                ),
+                decoration: BoxDecoration(
+                  color: days == selectedDays
+                      ? colors.surface
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(scaled(8)),
+                ),
+                child: Text(
+                  '$days일',
+                  style: TextStyle(
+                    fontSize: scaled(11),
+                    fontWeight: FontWeight.w700,
+                    color: days == selectedDays
+                        ? colors.text
+                        : colors.textFaint,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of the three small boxes: 총 횟수, 평균, 최고.
+class _QuizStatBox extends StatelessWidget {
+  final String value;
+  final String label;
+  const _QuizStatBox({required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Expanded(
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: scaled(10)),
+        decoration: BoxDecoration(
+          color: colors.bg,
+          borderRadius: BorderRadius.circular(kSharp),
+        ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: scaled(16),
+                fontWeight: FontWeight.w800,
+                color: colors.text,
+              ),
+            ),
+            SizedBox(height: scaled(2)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: scaled(10),
+                color: colors.textFaint,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoQuizzesYet extends StatelessWidget {
+  const _NoQuizzesYet();
+
+  @override
+  Widget build(BuildContext context) {
+    final scaled = ScreenScale.of(context);
+    final colors = context.colors;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: scaled(24)),
+      child: Column(
+        children: [
+          AppIcon(
+            'help-circle-outline',
+            size: scaled(28),
+            color: colors.border,
+          ),
+          SizedBox(height: scaled(6)),
+          Text(
+            '아직 퀴즈 기록이 없어요',
+            style: TextStyle(
+              fontSize: scaled(13),
+              color: colors.textMuted,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: scaled(6)),
+          Text(
+            '기록에서 세션을 열어 객관식 퀴즈를 풀어보세요',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: scaled(11), color: colors.textFaint),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Draws the quiz line chart: grid lines at 0/50/100%, a line through each
+/// day's average, and a dot on each day. Days with no quiz are skipped.
 class _QuizChartPainter extends CustomPainter {
+  /// One value per day (0 to 100), or null for a day with no quiz.
   final List<int?> points;
   final ThemePalette colors;
   final double labelSize;
@@ -989,28 +1439,62 @@ class _QuizChartPainter extends CustomPainter {
     required this.labelSize,
   });
 
-  static const padTop = 12.0, padBottom = 24.0, padLeft = 28.0, padRight = 8.0;
+  // Empty space around the chart, leaving room for the % labels on the left.
+  static const paddingTop = 12.0;
+  static const paddingBottom = 24.0;
+  static const paddingLeft = 28.0;
+  static const paddingRight = 8.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width - padLeft - padRight;
-    final h = size.height - padTop - padBottom;
-    double x(int i) =>
-        padLeft + (points.length > 1 ? i / (points.length - 1) * w : w / 2);
-    double y(num pct) => padTop + (1 - pct / 100) * h;
+    final chartWidth = size.width - paddingLeft - paddingRight;
+    final chartHeight = size.height - paddingTop - paddingBottom;
 
-    final grid = Paint()
-      ..color = colors.borderSoft
-      ..strokeWidth = 1;
-    for (final pct in [0, 50, 100]) {
+    // Day number -> x position. A single point goes in the middle.
+    double xForDay(int dayIndex) {
+      if (points.length <= 1) return paddingLeft + chartWidth / 2;
+      return paddingLeft + dayIndex / (points.length - 1) * chartWidth;
+    }
+
+    // Percent -> y position. 100% is at the top.
+    double yForPercent(num percent) {
+      return paddingTop + (1 - percent / 100) * chartHeight;
+    }
+
+    _drawGrid(canvas, size, yForPercent);
+
+    final dots = <Offset>[];
+    for (var dayIndex = 0; dayIndex < points.length; dayIndex++) {
+      final percent = points[dayIndex];
+      if (percent != null) {
+        dots.add(Offset(xForDay(dayIndex), yForPercent(percent)));
+      }
+    }
+
+    _drawLine(canvas, dots);
+    _drawDots(canvas, dots);
+  }
+
+  void _drawGrid(
+    Canvas canvas,
+    Size size,
+    double Function(num percent) yForPercent,
+  ) {
+    final gridPaint = Paint();
+    gridPaint.color = colors.borderSoft;
+    gridPaint.strokeWidth = 1;
+
+    for (final percent in [0, 50, 100]) {
+      final y = yForPercent(percent);
       canvas.drawLine(
-        Offset(padLeft, y(pct)),
-        Offset(size.width - padRight, y(pct)),
-        grid,
+        Offset(paddingLeft, y),
+        Offset(size.width - paddingRight, y),
+        gridPaint,
       );
-      final tp = TextPainter(
+
+      final label = TextPainter(
         text: TextSpan(
-          text: '$pct%',
+          text: '$percent%',
           style: TextStyle(
             fontSize: labelSize,
             color: colors.textFaint,
@@ -1018,39 +1502,42 @@ class _QuizChartPainter extends CustomPainter {
           ),
         ),
         textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(0, y(pct) - tp.height / 2));
+      );
+      label.layout();
+      label.paint(canvas, Offset(0, y - label.height / 2));
+    }
+  }
+
+  void _drawLine(Canvas canvas, List<Offset> dots) {
+    if (dots.length < 2) return;
+
+    final path = Path();
+    path.moveTo(dots.first.dx, dots.first.dy);
+    for (final dot in dots.skip(1)) {
+      path.lineTo(dot.dx, dot.dy);
     }
 
-    final pts = <Offset>[
-      for (var i = 0; i < points.length; i++)
-        if (points[i] != null) Offset(x(i), y(points[i]!)),
-    ];
-    if (pts.length > 1) {
-      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-      for (final p in pts.skip(1)) {
-        path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = colors.primary
-          ..strokeWidth = 2.5
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-    for (final p in pts) {
-      canvas.drawCircle(p, 4, Paint()..color = colors.bg);
-      canvas.drawCircle(
-        p,
-        4,
-        Paint()
-          ..color = colors.primary
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
+    final linePaint = Paint();
+    linePaint.color = colors.primary;
+    linePaint.strokeWidth = 2.5;
+    linePaint.style = PaintingStyle.stroke;
+    linePaint.strokeJoin = StrokeJoin.round;
+    linePaint.strokeCap = StrokeCap.round;
+    canvas.drawPath(path, linePaint);
+  }
+
+  void _drawDots(Canvas canvas, List<Offset> dots) {
+    final fillPaint = Paint();
+    fillPaint.color = colors.bg;
+
+    final ringPaint = Paint();
+    ringPaint.color = colors.primary;
+    ringPaint.style = PaintingStyle.stroke;
+    ringPaint.strokeWidth = 2;
+
+    for (final dot in dots) {
+      canvas.drawCircle(dot, 4, fillPaint);
+      canvas.drawCircle(dot, 4, ringPaint);
     }
   }
 

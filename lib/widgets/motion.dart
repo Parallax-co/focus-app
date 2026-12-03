@@ -4,8 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'starry_background.dart';
-
 const kMotionCurve = Curves.easeOutCubic;
 
 bool reduceMotion(BuildContext context) =>
@@ -100,7 +98,7 @@ class CountUp extends StatelessWidget {
     tween: Tween(begin: 0, end: value.toDouble()),
     duration: reduceMotion(context) ? Duration.zero : duration,
     curve: Curves.easeOutQuart,
-    builder: (_, v, __) => Text(format(v), style: style, textAlign: textAlign),
+    builder: (_, v, _) => Text(format(v), style: style, textAlign: textAlign),
   );
 }
 
@@ -136,24 +134,21 @@ CustomTransitionPage<void> fadeRisePage(GoRouterState state, Widget child) =>
       transitionDuration: const Duration(milliseconds: 360),
       reverseTransitionDuration: const Duration(milliseconds: 260),
       transitionsBuilder: (context, anim, secondary, child) {
-        final t = CurvedAnimation(
+        final curved = CurvedAnimation(
           parent: anim,
           curve: kMotionCurve,
           reverseCurve: Curves.easeInCubic,
         );
-        // The sky stays put; only the content rises.
         return FadeTransition(
-          opacity: t,
-          child: NightSky(
-            child: SlideTransition(
-              position: Tween(
-                begin: const Offset(0, 0.04),
-                end: Offset.zero,
-              ).animate(t),
-              child: ScaleTransition(
-                scale: Tween(begin: 0.985, end: 1.0).animate(t),
-                child: child,
-              ),
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(curved),
+            child: ScaleTransition(
+              scale: Tween(begin: 0.985, end: 1.0).animate(curved),
+              child: child,
             ),
           ),
         );
@@ -166,14 +161,14 @@ CustomTransitionPage<void> fadeRisePage(GoRouterState state, Widget child) =>
 /// count-ups play once when the screen opens, not again after scrolling
 /// away and back.
 List<Widget> staggered(List<Widget> children, {int start = 0}) {
-  var i = start;
+  var index = start;
   return [
     for (final c in children)
       if (c is SizedBox && c.child == null)
         c
       else
         KeepAliveItem(
-          child: FadeSlideIn(index: i++, child: c),
+          child: FadeSlideIn(index: index++, child: c),
         ),
   ];
 }

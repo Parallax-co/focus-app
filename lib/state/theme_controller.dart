@@ -1,4 +1,4 @@
-// Time-of-day/light/dark/system mode preference (the colour theme itself is fixed),
+// Light/dark/system mode preference (the colour theme itself is fixed),
 // loaded from and saved to users/{uid} in Firestore.
 import 'dart:async';
 
@@ -6,52 +6,34 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../theme/sky_phase.dart';
 import '../theme/themes.dart';
 
 class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   ThemeModePref _themeMode = defaultThemeMode;
-  Brightness _system = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  Brightness _systemBrightness =
+      WidgetsBinding.instance.platformDispatcher.platformBrightness;
   bool loading = true;
   StreamSubscription<User?>? _authSub;
-  SkyPhase _clockPhase = skyPhaseAt(DateTime.now());
-  Timer? _clock;
 
   ThemeController() {
+    // Listen for the phone switching between light and dark.
     WidgetsBinding.instance.addObserver(this);
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuth);
-    // Phases turn over on the hour; checking each minute is plenty.
-    _clock = Timer.periodic(const Duration(minutes: 1), (_) => _checkClock());
-  }
-
-  void _checkClock() {
-    final p = skyPhaseAt(DateTime.now());
-    if (p == _clockPhase) return;
-    _clockPhase = p;
-    notifyListeners();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkClock();
-  }
-
-  /// The sky the background shows: the real time of day in [ThemeModePref.time],
-  /// otherwise plain day (light) or night (dark).
-  SkyPhase get skyPhase {
-    if (_themeMode == ThemeModePref.time) return _clockPhase;
-    return isDark ? SkyPhase.night : SkyPhase.day;
   }
 
   ThemeModePref get themeMode => _themeMode;
   ThemeMeta get theme => appTheme;
 
+  /// Light or dark, after following the phone in [ThemeModePref.system].
   Brightness get resolvedMode {
-    if (_themeMode == ThemeModePref.system) return _system;
-    if (_themeMode == ThemeModePref.time) {
-      return _clockPhase.isDark ? Brightness.dark : Brightness.light;
+    switch (_themeMode) {
+      case ThemeModePref.light:
+        return Brightness.light;
+      case ThemeModePref.dark:
+        return Brightness.dark;
+      case ThemeModePref.system:
+        return _systemBrightness;
     }
-    return _themeMode == ThemeModePref.dark ? Brightness.dark : Brightness.light;
   }
 
   bool get isDark => resolvedMode == Brightness.dark;
@@ -59,7 +41,8 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangePlatformBrightness() {
-    _system = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    _systemBrightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
     notifyListeners();
   }
 
@@ -71,10 +54,18 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     try {
-      final snap = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
       final data = snap.data();
       final savedMode = data?['themeMode'] as String?;
-      _themeMode = ThemeModePref.values.firstWhere((m) => m.name == savedMode, orElse: () => defaultThemeMode);
+      // Anything we don't know (like the old "time" mode) falls back to the
+      // default, which follows the phone.
+      _themeMode = ThemeModePref.values.firstWhere(
+        (mode) => mode.name == savedMode,
+        orElse: () => defaultThemeMode,
+      );
     } catch (e) {
       debugPrint('Failed to load theme from Firestore: $e');
       _themeMode = defaultThemeMode;
@@ -88,10 +79,9 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-        {'themeMode': _themeMode.name},
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'themeMode': _themeMode.name,
+      }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Failed to save theme to Firestore: $e');
     }
@@ -107,7 +97,6 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _authSub?.cancel();
-    _clock?.cancel();
     super.dispose();
   }
 }
