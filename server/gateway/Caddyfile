@@ -1,0 +1,44 @@
+# The front door. Every request comes in here and goes to one service.
+#
+# Locally SITE_ADDRESS is ":80" (plain HTTP, published on port 8080).
+# On a real server set SITE_ADDRESS=api.your-domain.com and publish 80 + 443:
+# Caddy then gets and renews an HTTPS certificate by itself.
+{$SITE_ADDRESS}
+
+request_body {
+	max_size 25MB
+}
+
+encode gzip
+
+# ---- ai service ----
+handle /api/summarize* {
+	reverse_proxy ai:3000
+}
+handle /api/generate-quiz* {
+	reverse_proxy ai:3000
+}
+
+# ---- auth service ----
+handle /api/request-password-reset* {
+	reverse_proxy auth:3000
+}
+
+# ---- health checks ----
+handle /health/ai {
+	rewrite * /health
+	reverse_proxy ai:3000
+}
+handle /health/auth {
+	rewrite * /health
+	reverse_proxy auth:3000
+}
+handle /health {
+	header Content-Type application/json
+	respond `{"ok":true,"service":"gateway"}` 200
+}
+
+handle {
+	header Content-Type application/json
+	respond `{"error":"not found"}` 404
+}

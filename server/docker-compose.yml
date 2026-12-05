@@ -1,0 +1,76 @@
+# Orbit API: one host, one container per job.
+#
+#   gateway (Caddy)  the only container with an open port; routes /api/* to a service
+#   ai               /api/summarize, /api/generate-quiz            (OpenAI)
+#   auth             /api/request-password-reset                  (Firebase Admin + Resend)
+#   redis            rate-limit counters, not reachable from outside
+#
+#   docker compose up -d --build
+name: orbit
+
+x-node-service: &node-service
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  depends_on:
+    redis:
+      condition: service_healthy
+  networks: [backend]
+
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      ai:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    networks: [backend]
+
+  ai:
+    <<: *node-service
+    build:
+      context: .
+      args:
+        SERVICE: ai
+    image: orbit-ai:latest
+
+  auth:
+    <<: *node-service
+    build:
+      context: .
+      args:
+        SERVICE: auth
+    image: orbit-auth:latest
+    volumes:
+      # Put the Firebase service account key at server/secrets/firebase-service-account.json
+      - ./secrets:/run/secrets/orbit:ro
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+
+networks:
+  backend:
+
+volumes:
+  caddy_data:
+  redis_data:

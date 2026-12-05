@@ -1,0 +1,21 @@
+{
+  "name": "orbit-server",
+  "private": true,
+  "description": "Orbit API: one Docker host, one container per service (gateway / ai / auth / redis).",
+  "workspaces": [
+    "common",
+    "services/ai",
+    "services/auth"
+  ],
+  "scripts": {
+    "build": "npm run build -w @orbit/common && npm run build -w @orbit/ai-service -w @orbit/auth-service",
+    "typecheck": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

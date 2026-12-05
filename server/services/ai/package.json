@@ -1,0 +1,12 @@
+{
+  "name": "@orbit/ai-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 정리: study summaries and quizzes through OpenAI.",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  }
+}
