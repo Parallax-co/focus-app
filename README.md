@@ -24,7 +24,18 @@ flutterfire configure --project=monotask-e0e25
 That rewrites `lib/firebase_options.dart` with Android + iOS options.
 (Android `applicationId` is `com.youcantguardme.focusapp`, the same as the Expo app.)
 
-### Server routes (Vercel, in the RN repo's `api/` folder)
+### Docker server (`server/`) — 새 서버
+
+Vercel 대신 쓸 Docker 서버가 [`server/`](server/README.md)에 있습니다
+(gateway / ai / auth / redis 컨테이너). 실행 방법, 키 설정, 앱 연결, 다음 할 일은
+**[server/README.md](server/README.md)** 를 보세요.
+
+```bash
+cd server && copy .env.example .env && docker compose up -d --build
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080   # 에뮬레이터에서 로컬 서버 사용
+```
+
+### Server routes (Vercel, in the RN repo's `api/` folder — 현재 앱 기본값)
 
 | Route | Used for |
 | --- | --- |
